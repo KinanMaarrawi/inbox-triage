@@ -27,6 +27,7 @@ const MAX_AI_FAILURES = 3;
 const ACCOUNTS_HOLD_HOURS = 24;
 const SNIPPET_CHARS = 500;
 const WHY_MAX_WORDS = 15;
+const DEFAULT_DRAFT_MODEL = 'gemini-3.8-flash';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 /* Keywords for rule-matched mail (no AI involved). */
@@ -552,7 +553,7 @@ function formatDigest(d) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     BUCKETS, TO_REPLY, ACCOUNTS, JOBS_APPLICATIONS, PROCESSED_LABEL, MAX_AI_FAILURES,
-    ACCOUNTS_HOLD_HOURS, SNIPPET_CHARS, DEFAULT_GEMINI_MODEL, ACTION_KEYWORDS, SECURITY_KEYWORDS,
+    ACCOUNTS_HOLD_HOURS, SNIPPET_CHARS, DEFAULT_GEMINI_MODEL, DEFAULT_DRAFT_MODEL, ACTION_KEYWORDS, SECURITY_KEYWORDS,
     parseSender, domainMatches, normalizeText, findKeyword, ruleMatches, ruleSpecificity, matchRule, registrableLabel, stripComments, parseAuthResults, isSenderAuthenticated, defang, safeToCleanup,
     describeRule, decideFromRule, cleanSnippet, neutralizeDelimiters, buildPrompt, buildGeminiRequest,
     extractGeminiText, truncateWords, validateAiResult, decideActions, guardThreadActions, failureDecision, sanitizeCell,

@@ -98,8 +98,9 @@ function handleButton_(q, cfg) {
       console.error('Draft failed: ' + e);
       res = { ok: false, toast: 'Something went wrong while drafting. Nothing was saved.' };
     }
-    const result = res.ok ? res.followUp : '⚠️ ' + res.toast;
-    if (!working || !editTelegramText_(working, result, null, cfg)) sendTelegram_(result, cfg, null, msg.message_id);
+    // Keep the "working" message (so you can see it happened) and send the result separately.
+    if (working) editTelegramText_(working, res.ok ? '✅ Draft ready (below).' : '❌ Draft failed.', null, cfg);
+    sendTelegram_(res.ok ? res.followUp : '⚠️ ' + res.toast, cfg, null, msg.message_id);
     editTelegramText_(msg.message_id, base + STATUS_SEP_ + actionStatusLine(res.ok ? 'draft' : 'draftFailed'), alertKeyboard(), cfg);
     return;
   }
@@ -169,7 +170,7 @@ function performAction_(tgMessageId, action, cfg) {
     const r = draftWithAi_({
       fromName: sender.name, fromEmail: sender.email, subject: message.getSubject(),
       body: message.getPlainBody(), ownerName: ownerName_(cfg),
-      today: todayText_(), timeZone: Session.getScriptTimeZone(),
+      today: todayText_(), timeZone: Session.getScriptTimeZone(), style: cfg.draftStyle,
       freeTimes: calendarFreeTimes_(cfg),
     }, cfg);
     if (!r.ok) return { ok: false, toast: 'Could not draft a reply (' + r.error + '). Nothing was saved. Tap Draft reply to try again.' };
@@ -181,7 +182,7 @@ function performAction_(tgMessageId, action, cfg) {
       followUp: '📝 Draft saved in Gmail → Drafts. It is NOT sent: open it, edit if needed, and send it yourself.' +
         (linksRemoved ? '\n(Links the AI wrote were removed. Add any you want yourself.)' : '') +
         (mentionsTimes(r.value) ? '\n🕒 It mentions days or times: check them against your calendar before sending.' : '') +
-        '\n\n' + defang(clip(r.value, 1500)),
+        '\n\n' + defang(r.value.length > 1500 ? r.value.slice(0, 1499) + '…' : r.value), // keep line breaks
     };
   }
   return { ok: false, toast: 'Unknown action.' };

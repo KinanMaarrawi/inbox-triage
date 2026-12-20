@@ -60,6 +60,8 @@ In the editor: **⚙️ Project Settings → Script Properties → Add script pr
 | `DRY_RUN` | `true` to start | set by `install()` |
 | `GEMINI_MODEL` | e.g. `gemini-3.5-flash-lite` | set by `install()` |
 | `OWNER_NAME` | your name for signing drafts; by default it's your Gmail display name | optional |
+| `GEMINI_DRAFT_MODEL` | default `gemini-3.8-flash`: stronger model used only for drafts (falls back to `GEMINI_MODEL`) | optional |
+| `DRAFT_STYLE` | one line on how you write, e.g. `casual, short, no exclamation marks` | optional |
 | `DRAFT_USE_CALENDAR` | `true` (default) / `false`: let drafts check your free/busy times | optional |
 | `WORK_HOURS` | default `09:00-18:00`: when drafts may propose meetings | optional |
 | `WORK_DAYS` | default `Mon-Fri`, e.g. `Sun-Thu` | optional |

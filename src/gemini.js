@@ -3,7 +3,8 @@
  *   classifyWithAi_  sends only sender name/address, subject and the first
  *                    ~500 chars of plain text (links stripped).
  *   draftWithAi_     only when YOU tap "Draft reply": sends up to ~3000 chars
- *                    of the email plus your busy TIMES (no event titles), returns draft text.
+ *                    of the email plus your FREE windows, using GEMINI_DRAFT_MODEL
+ *                    (a stronger model; falls back to GEMINI_MODEL), returns draft text.
  * Both return validated results or typed failures; they never throw.
  *
  * Classification result: { ok: true, value: { bucket, needsMe, why } }
@@ -22,12 +23,13 @@ let lastAiCallAt_ = 0;
  * POST a generateContent request with spacing, daily cap and backoff.
  * Returns { ok: true, json } or { ok: false, countsAsFailure, error }.
  */
-function geminiGenerate_(requestBody, cfg) {
+function geminiGenerate_(requestBody, cfg, model) {
   if (!cfg.geminiKey) return { ok: false, countsAsFailure: false, error: 'GEMINI_API_KEY not set' };
   if (aiPausedUntil_() > Date.now()) return { ok: false, countsAsFailure: false, error: 'AI paused (rate limit/config)' };
   if (aiCountToday_() >= cfg.aiDailyCap) return { ok: false, countsAsFailure: false, error: 'daily AI cap reached' };
 
-  const url = GEMINI_BASE_ + encodeURIComponent(cfg.geminiModel) + ':generateContent';
+  const useModel = model || cfg.geminiModel;
+  const url = GEMINI_BASE_ + encodeURIComponent(useModel) + ':generateContent';
   const payload = JSON.stringify(requestBody);
 
   for (let attempt = 0; attempt <= 3; attempt++) {
@@ -75,6 +77,10 @@ function geminiGenerate_(requestBody, cfg) {
       pauseAi_(15);
       return { ok: false, countsAsFailure: false, error: 'rate limited (429), pausing AI 15 min' };
     }
+    if (model && model !== cfg.geminiModel && (code === 400 || code === 404)) {
+      // The optional draft model is unavailable: let the caller fall back, don't pause sorting.
+      return { ok: false, countsAsFailure: false, modelUnavailable: true, error: 'model ' + useModel + ' unavailable (HTTP ' + code + ')' };
+    }
     if (code === 400 || code === 401 || code === 403 || code === 404) {
       // Wrong key / model name / API not enabled: a config problem, not the email's fault.
       pauseAi_(60);
@@ -96,7 +102,12 @@ function classifyWithAi_(email, cfg) {
 
 /** d: see buildDraftPrompt(). Returns { ok, value: draftText } or { ok: false, error }. */
 function draftWithAi_(d, cfg) {
-  const r = geminiGenerate_(buildDraftRequest(buildDraftPrompt(d)), cfg);
+  const req = buildDraftRequest(buildDraftPrompt(d));
+  let r = geminiGenerate_(req, cfg, cfg.draftModel);
+  if (!r.ok && r.modelUnavailable) {
+    console.warn(r.error + '; falling back to ' + cfg.geminiModel);
+    r = geminiGenerate_(req, cfg);
+  }
   if (!r.ok) return r;
-  return validateDraft(extractGeminiText(r.json));
+  return validateDraft(extractGeminiText(r.json), firstName(d.ownerName));
 }
