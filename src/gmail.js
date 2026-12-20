@@ -3,8 +3,11 @@
  *
  * Reads: GmailApp plus one read-only Gmail API call (Messages.get, metadata only).
  * The full list of Gmail write operations in this project:
- *   thread.addLabel(), thread.markRead(), thread.moveToArchive(), and label creation.
- * Nothing here (or anywhere) sends, replies, forwards, drafts, trashes or deletes.
+ *   automatic sorting:   addLabel, markRead, moveToArchive, label creation
+ *   your Telegram taps:  the same, plus removing the To Reply label, moving a
+ *                        thread back to the inbox (Undo), and saving a reply
+ *                        DRAFT (createDraftReply). A draft is never sent.
+ * Nothing here (or anywhere) sends, forwards, trashes or deletes.
  * test/safety.test.js enforces that.
  */
 
@@ -61,6 +64,27 @@ function authResultsHeaders_(messageId) {
     console.warn('Could not read auth headers: ' + e);
     return []; // unauthenticated -> no rule, goes to the AI
   }
+}
+
+/* ---------------------------------------------- actions you trigger from Telegram */
+
+/** 📥 Archive / 🔕 Not important: read, archive, drop To Reply. */
+function botArchive_(thread) {
+  thread.markRead();
+  thread.removeLabel(getOrCreateLabel_(TO_REPLY));
+  thread.moveToArchive();
+}
+
+/** ↩️ Undo: back to the inbox, unread, with To Reply if it had it. */
+function botUndo_(thread, wasToReply) {
+  thread.moveToInbox();
+  thread.markUnread();
+  if (wasToReply) thread.addLabel(getOrCreateLabel_(TO_REPLY));
+}
+
+/** ✍️ Draft reply: saves a draft replying to that message. Never sent. */
+function botSaveDraft_(message, text) {
+  return message.createDraftReply(text);
 }
 
 /** Short summary for the digest: [{ from, subject }]. */

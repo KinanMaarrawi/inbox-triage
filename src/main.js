@@ -2,10 +2,11 @@
  * main.js: entry points.
  *   sortInbox()       every 5 min (trigger): triage new mail, then Accounts cleanup
  *   dailyDigest()     ~08:00 Asia/Damascus (trigger): Telegram digest + state pruning
+ *   pollTelegram()    every minute (trigger, in bot.js): your button taps and replies
  *   install()         run once by hand: labels, defaults, triggers
  *   uninstall()       removes the triggers
  *   processBacklog()  optional, by hand: triage unread mail from before install()
- *   printChatId(), sendTestTelegram(), printLogSheetUrl(), testGemini(): setup helpers
+ *   printChatId(), sendTestTelegram(), printLogSheetUrl(), testGemini(), printLearnedRules(): helpers
  */
 
 const RUN_BUDGET_MS_ = 270 * 1000; // stop starting new work after 4.5 min (hard limit is 6)
@@ -44,8 +45,11 @@ function triageInbox_(opts) {
   const query = buildInboxQuery(Math.floor(cfg.installEpoch / 1000), opts.backlog);
   const pageSize = 50;
   const maxPages = opts.backlog ? 10 : 1;
+  // Senders you marked "Not important" come first so they win over static rules.
+  cfg.rules = getLearnedRules_().concat(getRules_());
   const logRows = [];
   let handled = 0;
+  let errors = 0;
 
   outer:
   for (let page = 0; page < maxPages; page++) {
@@ -53,20 +57,25 @@ function triageInbox_(opts) {
     if (!threads.length) break;
     for (const thread of threads) {
       if (handled >= cfg.maxThreads || Date.now() - started > RUN_BUDGET_MS_) break outer;
+      const seen = parseSeenRecord(getSeen_(thread.getId(), cfg.dryRun));
+      // Cheap skip: nothing new since we handled it (saves Gmail quota on threads left unread in the inbox).
+      if (seen && thread.getLastMessageDate().getTime() <= seen.at) continue;
       const msg = latestUnreadMessage_(thread);
       if (!msg) continue;
-      if (!shouldProcess(getSeen_(thread.getId(), cfg.dryRun), msg.getId())) continue;
+      if (seen && seen.messageId === msg.getId()) continue;
       handled++;
       try {
         const row = triageThread_(thread, msg, cfg);
         if (row) logRows.push(row);
       } catch (e) {
         // Leave the thread untouched; it will be retried next run.
+        errors++;
         console.error('Error on thread ' + thread.getId() + ': ' + e);
       }
     }
   }
   writeLogRows_(logRows);
+  setLastRun_(handled, errors);
   console.log('Handled ' + handled + ' thread(s)' + (cfg.dryRun ? ' [DRY RUN]' : '') + '.');
 }
 
@@ -82,7 +91,7 @@ function triageThread_(thread, msg, cfg) {
   // Rules only trust a sender Gmail has authenticated (DMARC/DKIM); spoofed mail goes to the AI.
   let decision = null;
   const authed = isSenderAuthenticated(authResultsHeaders_(msg.getId()), sender.domain);
-  const rule = authed ? matchRule(sender, subject, getRules_()) : null;
+  const rule = authed ? matchRule(sender, subject, cfg.rules || getRules_()) : null;
   if (rule) {
     decision = decideFromRule(rule, subject, snippet);
   } else {
@@ -112,10 +121,14 @@ function triageThread_(thread, msg, cfg) {
   const actions = guardThreadActions(decideActions(decision), threadContext_(thread, msg, getSeen_(thread.getId(), cfg.dryRun)));
   if (!cfg.dryRun) applyActions_(thread, actions);
   if (actions.notify) {
-    sendTelegram_(formatAlert({
+    const tgId = sendTelegram_(formatAlert({
       dryRun: cfg.dryRun, notifyOnly: decision.notifyOnly, fromName: sender.name, fromEmail: sender.email,
       subject: subject, why: decision.why, bucket: actions.labels.filter((l) => l !== PROCESSED_LABEL).join(' + '),
-    }), cfg);
+    }), cfg, alertKeyboard());
+    if (tgId) {
+      saveAlert_(tgId, { threadId: thread.getId(), messageId: msg.getId(), bucket: decision.bucket,
+        fromEmail: sender.email, toReply: actions.labels.indexOf(TO_REPLY) >= 0 });
+    }
   }
   markSeen_(thread.getId(), msg.getId(), cfg.dryRun);
 
@@ -143,7 +156,12 @@ function cleanupAccounts_() {
 }
 
 function dailyDigest() {
-  const cfg = getConfig_();
+  sendDigest_(getConfig_());
+  const removed = pruneState_();
+  console.log('Digest sent; pruned ' + removed + ' old state entries.');
+}
+
+function sendDigest_(cfg) {
   const toReply = GmailApp.search('in:inbox label:' + labelSearchName(TO_REPLY), 0, 30);
   const apps = GmailApp.search('label:' + labelSearchName(JOBS_APPLICATIONS) + ' newer_than:1d', 0, 30);
   sendTelegram_(formatDigest({
@@ -151,13 +169,11 @@ function dailyDigest() {
     toReply: summarizeThreads_(toReply),
     applications: summarizeThreads_(apps),
   }), cfg);
-  const removed = pruneState_();
-  console.log('Digest sent; pruned ' + removed + ' old state entries.');
 }
 
 /* ------------------------------------------------------------------ setup */
 
-const TRIGGER_HANDLERS_ = ['sortInbox', 'dailyDigest'];
+const TRIGGER_HANDLERS_ = ['sortInbox', 'dailyDigest', 'pollTelegram'];
 
 function install() {
   const p = props_();
@@ -170,6 +186,7 @@ function install() {
   removeTriggers_();
   ScriptApp.newTrigger('sortInbox').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('dailyDigest').timeBased().atHour(8).everyDays(1).inTimezone('Asia/Damascus').create();
+  ScriptApp.newTrigger('pollTelegram').timeBased().everyMinutes(getConfig_().pollMinutes).create();
 
   console.log('Log sheet: ' + logSheet_().getParent().getUrl());
   const cfg = getConfig_();

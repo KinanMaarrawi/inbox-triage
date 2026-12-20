@@ -9,8 +9,11 @@
  *   DRY_RUN              "true" / "false"  (unset = true, the safe default)
  *   AI_DAILY_CAP         optional, max Gemini requests per day (default 200)
  *   MAX_THREADS_PER_RUN  optional (default 20)
+ *   OWNER_NAME           optional, your first name for signing drafts
+ *   TELEGRAM_POLL_MINUTES optional, 1 (default) / 5 / 10: how often button taps are picked up
  * Written by the script:
- *   INSTALL_EPOCH, LOG_SHEET_ID, seen:*, fail:*, aiCount:*, aiPausedUntil
+ *   INSTALL_EPOCH, LOG_SHEET_ID, LEARNED_RULES, seen:*, fail:*, aiCount:*, aiPausedUntil,
+ *   tg:* (alert message → email), tgOffset, lastRun
  */
 
 function props_() {
@@ -28,6 +31,8 @@ function getConfig_() {
     aiDailyCap: parseInt(p.AI_DAILY_CAP, 10) || 200,
     maxThreads: parseInt(p.MAX_THREADS_PER_RUN, 10) || 20,
     installEpoch: parseInt(p.INSTALL_EPOCH, 10) || 0,
+    ownerName: (p.OWNER_NAME || '').trim(),
+    pollMinutes: [1, 5, 10].indexOf(parseInt(p.TELEGRAM_POLL_MINUTES, 10)) >= 0 ? parseInt(p.TELEGRAM_POLL_MINUTES, 10) : 1,
   };
 }
 
@@ -77,6 +82,44 @@ function pauseAi_(minutes) {
   props_().setProperty('aiPausedUntil', String(Date.now() + minutes * 60 * 1000));
 }
 
+/* Senders you marked "Not important" in Telegram. */
+function getLearnedRules_() {
+  return parseLearnedRules(props_().getProperty('LEARNED_RULES'));
+}
+
+function setLearnedRules_(rules) {
+  props_().setProperty('LEARNED_RULES', JSON.stringify(rules));
+}
+
+/* Telegram alert message id → which email it is about. */
+function saveAlert_(telegramMessageId, record) {
+  props_().setProperty('tg:' + telegramMessageId, makeAlertRecord(record, Date.now()));
+}
+
+function getAlert_(telegramMessageId) {
+  return parseAlertRecord(props_().getProperty('tg:' + telegramMessageId));
+}
+
+function markAlertDone_(telegramMessageId, action) {
+  const raw = props_().getProperty('tg:' + telegramMessageId);
+  if (!raw) return;
+  const o = JSON.parse(raw);
+  o.done = action;
+  props_().setProperty('tg:' + telegramMessageId, JSON.stringify(o));
+}
+
+function setLastRun_(handled, errors) {
+  props_().setProperty('lastRun', JSON.stringify({ at: Date.now(), handled: handled, errors: errors }));
+}
+
+function getLastRun_() {
+  try {
+    return JSON.parse(props_().getProperty('lastRun') || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+
 /** Drop old state so Script Properties (500 KB total) never fills up. Runs daily. */
 function pruneState_() {
   const all = props_().getProperties();
@@ -88,6 +131,9 @@ function pruneState_() {
     if (k.indexOf('seen:') === 0) {
       const r = parseSeenRecord(all[k]);
       drop = !r || now - r.at > 60 * 24 * 3600 * 1000; // 60 days
+    } else if (k.indexOf('tg:') === 0) {
+      const r = parseAlertRecord(all[k]);
+      drop = !r || now - r.at > 30 * 24 * 3600 * 1000; // buttons older than 30 days stop working
     } else if (k.indexOf('aiCount:') === 0) {
       drop = k !== today;
     } else if (k === 'aiPausedUntil') {

@@ -1,10 +1,13 @@
 /**
- * gemini.js: the AI call. Sends only sender name/address, subject and the
- * first ~500 chars of plain text (links stripped). Returns a validated result
- * or a typed failure; it never throws into the main loop.
+ * gemini.js: the AI calls.
+ *   classifyWithAi_  sends only sender name/address, subject and the first
+ *                    ~500 chars of plain text (links stripped).
+ *   draftWithAi_     only when YOU tap "Draft reply": sends up to ~3000 chars
+ *                    of the email plus your instruction, returns draft text.
+ * Both return validated results or typed failures; they never throw.
  *
- * Result: { ok: true, value: { bucket, needsMe, why } }
- *       | { ok: false, countsAsFailure: boolean, error: string }
+ * Classification result: { ok: true, value: { bucket, needsMe, why } }
+ *                      | { ok: false, countsAsFailure: boolean, error: string }
  * countsAsFailure = true means "this email confused the model or the API
  * broke on it": three of those and the email goes to To Reply. Quota/config
  * problems don't count, so a rate limit never floods To Reply.
@@ -15,13 +18,17 @@ const AI_SPACING_MS_ = 4000; // ≤ 15 requests/minute
 
 let lastAiCallAt_ = 0;
 
-function classifyWithAi_(email, cfg) {
+/**
+ * POST a generateContent request with spacing, daily cap and backoff.
+ * Returns { ok: true, json } or { ok: false, countsAsFailure, error }.
+ */
+function geminiGenerate_(requestBody, cfg) {
   if (!cfg.geminiKey) return { ok: false, countsAsFailure: false, error: 'GEMINI_API_KEY not set' };
   if (aiPausedUntil_() > Date.now()) return { ok: false, countsAsFailure: false, error: 'AI paused (rate limit/config)' };
   if (aiCountToday_() >= cfg.aiDailyCap) return { ok: false, countsAsFailure: false, error: 'daily AI cap reached' };
 
   const url = GEMINI_BASE_ + encodeURIComponent(cfg.geminiModel) + ':generateContent';
-  const payload = JSON.stringify(buildGeminiRequest(buildPrompt(email)));
+  const payload = JSON.stringify(requestBody);
 
   for (let attempt = 0; attempt <= 3; attempt++) {
     const wait = lastAiCallAt_ + AI_SPACING_MS_ - Date.now();
@@ -54,16 +61,12 @@ function classifyWithAi_(email, cfg) {
     }
 
     if (code === 200) {
-      let json;
       try {
-        json = JSON.parse(body);
+        return { ok: true, json: JSON.parse(body) };
       } catch (e) {
         return { ok: false, countsAsFailure: true, error: 'API returned non-JSON' };
       }
-      const v = validateAiResult(extractGeminiText(json));
-      return v.ok ? v : { ok: false, countsAsFailure: true, error: 'invalid model output: ' + v.error };
     }
-
     if (isRetryableStatus(code) && attempt < 3) {
       Utilities.sleep(backoffMs(attempt));
       continue;
@@ -82,4 +85,18 @@ function classifyWithAi_(email, cfg) {
     return { ok: false, countsAsFailure: true, error: 'HTTP ' + code };
   }
   return { ok: false, countsAsFailure: true, error: 'retries exhausted' };
+}
+
+function classifyWithAi_(email, cfg) {
+  const r = geminiGenerate_(buildGeminiRequest(buildPrompt(email)), cfg);
+  if (!r.ok) return r;
+  const v = validateAiResult(extractGeminiText(r.json));
+  return v.ok ? v : { ok: false, countsAsFailure: true, error: 'invalid model output: ' + v.error };
+}
+
+/** d: { fromName, fromEmail, subject, body, instruction, ownerName }. Returns { ok, value: draftText } or { ok: false, error }. */
+function draftWithAi_(d, cfg) {
+  const r = geminiGenerate_(buildDraftRequest(buildDraftPrompt(d)), cfg);
+  if (!r.ok) return r;
+  return validateDraft(extractGeminiText(r.json));
 }

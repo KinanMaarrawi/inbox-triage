@@ -1,7 +1,8 @@
 /**
  * Static safety checks over the deployed source (src/). These make the
- * "it can only label, mark read and archive" claim testable: if someone adds
- * a send/delete/forward call or a new outbound URL, the test suite fails.
+ * "it can never send, forward or delete" claim testable: if someone adds a
+ * send/delete/forward call, a new Gmail write, a new Telegram method or a
+ * new outbound URL, the test suite fails.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,12 +20,13 @@ const FORBIDDEN = [
   /\.reply(All)?\s*\(/,
   /\.forward\s*\(/,
   /\.createDraft\s*\(/,
-  /\.createDraftReply(All)?\s*\(/,
+  /\.createDraftReplyAll\s*\(/,
+  /\.send\s*\(/, // e.g. GmailDraft.send(): drafts are saved, never sent
+  /\.update\s*\(/, // GmailDraft.update() could retarget a draft
   /moveTo(Trash|Spam)\s*\(/,
   /move(Message|Thread)s?ToTrash\s*\(/,
   /\.markSpam\s*\(/,
   /\.deleteLabel\s*\(/,
-  /\.removeLabel\s*\(/,
   /\.getAttachments\s*\(/,
   /\.getBody\s*\(/, // HTML body (where links live); only getPlainBody is used
   /\beval\s*\(/,
@@ -46,13 +48,46 @@ test('advanced Gmail API: only Labels.create and read-only Messages.get (metadat
   }
 });
 
-test('Gmail writes only happen in gmail.js and main.js, and only label/read/archive', () => {
-  const writes = /\.(addLabel|markRead|markUnread|moveToArchive|moveToInbox)\s*\(/g;
+test('Gmail writes: automatic sorting can only label/read/archive', () => {
+  const writes = /\.(addLabel|removeLabel|markRead|markUnread|moveToArchive|moveToInbox|createDraftReply)\s*\(/g;
   for (const [file, code] of Object.entries(sources)) {
     const found = code.match(writes) || [];
-    if (!['gmail.js', 'main.js'].includes(file)) assert.equal(found.length, 0, file + ' writes to Gmail');
-    found.forEach((m) => assert.match(m, /addLabel|markRead|moveToArchive/, file + ': ' + m));
+    if (!['gmail.js', 'main.js'].includes(file)) assert.equal(found.length, 0, file + ' writes to Gmail directly');
+    if (file === 'main.js') found.forEach((m) => assert.match(m, /addLabel|markRead|moveToArchive/, 'main.js: ' + m));
   }
+});
+
+test('Gmail writes triggered by your Telegram taps live in three small functions', () => {
+  const g = sources['gmail.js'];
+  const fnBody = (name) => {
+    const i = g.indexOf('function ' + name + '(');
+    assert.ok(i >= 0, name + ' missing');
+    return g.slice(i, g.indexOf('\n}\n', i));
+  };
+  assert.match(fnBody('botArchive_'), /removeLabel\(getOrCreateLabel_\(TO_REPLY\)\)/);
+  assert.equal((g.match(/\.removeLabel\s*\(/g) || []).length, 1, 'removeLabel only for To Reply in botArchive_');
+  assert.equal((g.match(/\.createDraftReply\s*\(/g) || []).length, 1, 'one draft call');
+  assert.ok(fnBody('botSaveDraft_').includes('createDraftReply'), 'drafts only from botSaveDraft_');
+  assert.ok(!/\.(moveToInbox|markUnread)\s*\(/.test(g.replace(fnBody('botUndo_'), '')), 'moveToInbox/markUnread only in botUndo_');
+});
+
+test('Telegram: fixed list of API methods, nothing that touches other chats', () => {
+  const t = sources['telegram.js'];
+  const m = /TELEGRAM_METHODS_ = \[([^\]]*)\]/.exec(t);
+  assert.ok(m);
+  assert.deepEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')).sort(),
+    ['answerCallbackQuery', 'editMessageText', 'getUpdates', 'sendMessage']);
+  assert.match(t, /chat_id: c\.telegramChatId/);
+  assert.ok(!/chat_id:\s*(?!c\.telegramChatId)[a-z]/i.test(t.replace(/chat_id: c\.telegramChatId/g, '')), 'messages only go to your chat');
+});
+
+test('bot only obeys your private chat', () => {
+  const b = sources['bot.js'];
+  assert.match(b, /function isOwnerChat_\(chat, from, cfg\)/);
+  assert.match(b, /chat\.type === 'private'/);
+  assert.match(b, /String\(chat\.id\) === String\(cfg\.telegramChatId\)/);
+  assert.match(b, /if \(!msg \|\| !isOwnerChat_\(msg\.chat, q\.from, cfg\)\)/);
+  assert.match(b, /if \(!isOwnerChat_\(m\.chat, m\.from, cfg\)\) return;/);
 });
 
 test('outbound HTTP only from gemini.js and telegram.js, to fixed base URLs', () => {
