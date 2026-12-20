@@ -1,5 +1,6 @@
 # clasp: holds your script ID and (sometimes) project settings. Use .clasp.json.example.
 .clasp.json
+.clasp.*.json
 .clasprc.json
 creds.json
 client_secret*.json
