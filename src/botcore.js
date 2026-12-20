@@ -321,9 +321,10 @@ function validateDraft(text, ownerFirstName) {
   const parts = [];
   if (clean(greeting)) parts.push(clean(greeting));
   paragraphs.forEach((p) => parts.push(clean(p)));
-  const sign = clean(closing).replace(/\[[^\]]*name[^\]]*\]/gi, '').trim();
+  const sign = clean(String(closing).replace(/\[[^\]]*name[^\]]*\]/gi, ' '));
   if (sign || name) parts.push([sign, name].filter(Boolean).join('\n'));
-  const draft = parts.join('\n\n');
+  // Final pass over the assembled text, so no later step can ever re-form a link.
+  const draft = parts.join('\n\n').split('\n').map((line) => clean(line)).join('\n');
   if (draft.length > DRAFT_MAX_CHARS) return { ok: false, error: 'draft too long' };
   return { ok: true, value: draft };
 }
@@ -387,6 +388,7 @@ function formatStatus(s) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     BOT_ACTIONS, alertKeyboard, undoKeyboard, menuKeyboard, parseMenuText, botCommands, parseSlashCommand, helpText,
+    LINKISH_TEST: (t) => new RegExp(LINKISH_RE_.source, 'iu').test(String(t)),
     learnedBucketFor, sanitizeName, zoneLabel, sanitizeStyle, firstName, mergeBusy, parseWorkDays, parseWorkHours, freeWindows, groupByDay, mentionsTimes,
     addLearnedRule, removeLearnedRule, parseLearnedRules, buildDraftPrompt, buildDraftRequest, validateDraft,
     makeAlertRecord, parseAlertRecord, canLearnSender, actionStatusLine, formatStatus, DRAFT_BODY_CHARS,

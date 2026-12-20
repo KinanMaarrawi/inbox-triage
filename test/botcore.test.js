@@ -147,6 +147,9 @@ test('validateDraft: strict shape, paragraphs laid out, name added by code, link
   assert.ok(!/evil|раураl|example\.co|mailto|javascript|y\.z/i.test(sneaky), sneaky);
   assert.equal(b.validateDraft(d({ greeting: 'Hi', paragraphs: ['Tuesday at 3:30 works. Salary is 5.5k, e.g. fine.'], closing: 'Best,' })).value,
     'Hi\n\nTuesday at 3:30 works. Salary is 5.5k, e.g. fine.\n\nBest,');
+  const bypass = b.validateDraft(d({ greeting: 'Hi', paragraphs: ['ok'], closing: 'Visit evil[name].com or evil[Your Name].com/login' }), 'Kay').value;
+  assert.ok(!/evil\.com/i.test(bypass), bypass);
+  assert.ok(!b.LINKISH_TEST(bypass), bypass);
   ['', 'nope', '{}', '[]', '{"draft":"x"}',
     d({ greeting: 'a', paragraphs: [], closing: 'b' }),
     d({ greeting: 'a', paragraphs: ['x', ''], closing: 'b' }),
