@@ -1,15 +1,11 @@
 <div align="center">
 
-# 📬 inbox-triage
+# inbox-triage
 
 **An AI email assistant that keeps your Gmail inbox down to what actually needs you, and is built so a malicious email can't turn it against you.**
 
 [![tests](https://github.com/KinanMaarrawi/inbox-triage/actions/workflows/test.yml/badge.svg)](https://github.com/KinanMaarrawi/inbox-triage/actions/workflows/test.yml)
 ![Google Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-V8-4285F4?logo=google&logoColor=white)
-![Gemini](https://img.shields.io/badge/Gemini-Flash--Lite-8E75B2?logo=googlegemini&logoColor=white)
-![Telegram](https://img.shields.io/badge/Telegram-bot-26A5E4?logo=telegram&logoColor=white)
-![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
-![Cost](https://img.shields.io/badge/cost-%240%2Fmonth-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [How it works](#how-it-works) · [Security model](#security-model) · [Set it up](#set-it-up-yourself) · [Using the bot](#using-the-telegram-bot) · [Development](#development)
@@ -34,19 +30,19 @@ It runs entirely on free tiers (Apps Script, the Gemini API free tier, Telegram)
 
 ## Highlights
 
-- 🧱 **Rules first, AI second.** Known senders are matched by a config file without calling the AI, which makes them fast and predictable and keeps their mail away from the AI. Only unknown senders go to Gemini, and only their name, subject and the first 500 characters.
-- 🛡️ **Designed against prompt injection.** The model can only *pick a label from a fixed list*, and plain, tested code decides what each label does. The worst a malicious email can achieve is getting itself mislabelled. [Read the security model →](docs/security.md)
-- ✅ **Safety you can test.** Static tests fail the build if the code ever gains the ability to send, forward or delete mail, or to call any URL except the two allow-listed APIs.
-- 🔐 **Sender verification.** Rules only trust senders Gmail has authenticated (DMARC/DKIM), so a forged `github.com` email can't ride on the GitHub rule.
-- 🤖 **Two-way Telegram bot.** It uses buttons and plain-English replies, obeys only your chat, and supports undo.
-- 🧪 **Dry-run mode.** It logs every decision to a Google Sheet and changes nothing until you trust it.
-- ♻️ **Robust.** It uses locking, rate-limit backoff, a daily AI budget, retries with a fallback to human review, and state pruning.
+- **Rules first, AI second.** Known senders are matched by a config file without calling the AI, which makes them fast and predictable and keeps their mail away from the AI. Only unknown senders go to Gemini, and only their name, subject and the first 500 characters.
+- **Designed against prompt injection.** The model can only *pick a label from a fixed list*, and plain, tested code decides what each label does. The worst a malicious email can achieve is getting itself mislabelled. [Read the security model →](docs/security.md)
+- **Safety you can test.** Static tests fail the build if the code ever gains the ability to send, forward or delete mail, or to call any URL except the two allow-listed APIs.
+- **Sender verification.** Rules only trust senders Gmail has authenticated (DMARC/DKIM), so a forged `github.com` email can't ride on the GitHub rule.
+- **Two-way Telegram bot.** It uses buttons and plain-English replies, obeys only your chat, and supports undo.
+- **Dry-run mode.** It logs every decision to a Google Sheet and changes nothing until you trust it.
+- **Robust.** It uses locking, rate-limit backoff, a daily AI budget, retries with a fallback to human review, and state pruning.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    A(["⏰ Every 5 min"]) --> B["New unread inbox mail"]
+    A(["Every 5 min"]) --> B["New unread inbox mail"]
     B --> C{"Sender in rules<br/>and verified by Gmail?"}
     C -- yes --> D["Bucket from rules<br/>+ local keyword checks"]
     C -- no --> E["Gemini Flash-Lite<br/>sender · subject · 500 chars"]
@@ -56,7 +52,7 @@ flowchart TD
     D --> H[["decideActions(bucket)<br/>plain code: label · mark read · archive"]]
     D2 --> H
     H --> I{"Needs you?"}
-    I -- yes --> J["📱 Telegram alert with buttons"]
+    I -- yes --> J["Telegram alert with buttons"]
     I -- no --> K["Labelled + archived"]
     J --> L(["You tap Archive · Not important · Draft reply"])
 ```
@@ -107,7 +103,7 @@ Then, in the Apps Script editor:
 2. Run `printChatId` to get your Telegram chat ID, and add it as a Script Property too.
 3. Run `install`. It starts in **dry-run mode**, so nothing changes until you set `DRY_RUN=false`.
 
-👉 **[Full step-by-step guide](docs/setup.md)**, with every click spelled out for getting a Gemini key, creating a Telegram bot, every setting, a checklist to confirm it works, and troubleshooting.
+**[Full step-by-step guide](docs/setup.md)**, with every click spelled out for getting a Gemini key, creating a Telegram bot, every setting, a checklist to confirm it works, and troubleshooting.
 
 <details>
 <summary><b>Make it yours</b></summary>
@@ -159,6 +155,18 @@ test/
 └── safety.test.js   static checks that enforce the security model
 ```
 
+## Tech stack
+
+- **Runtime:** Google Apps Script (V8), with no runtime dependencies
+- **AI:** Gemini Flash-Lite through the Gemini API, with a JSON schema for the response
+- **Messaging:** Telegram Bot API (polling)
+- **Tests and CI:** `node:test` on Node 18 and 22 in GitHub Actions
+- **Deploy:** `clasp`
+
+## Status
+
+Working, version 1.0.0. The test suite passes in CI. The roadmap items below are not started yet.
+
 ## Limitations
 
 - **Polling, not push:** button taps take up to a minute. Apps Script can't verify Telegram webhook secrets, because web apps can't read headers.
@@ -175,7 +183,7 @@ test/
 ## About
 
 Built by **Kinan Maarrawi** ([@KinanMaarrawi](https://github.com/KinanMaarrawi)).
-<!-- Add your links here, e.g.:  · [Portfolio](https://…) · [LinkedIn](https://…) -->
+· [kinan.maarrawi.com](https://kinan.maarrawi.com) · [LinkedIn](https://www.linkedin.com/in/kinan-maarrawi/)
 
 I built this because my inbox was mostly companies, and the few emails from real people were getting buried. It was also a chance to design an LLM feature where the *security model* came first: treat model output as untrusted, keep its authority as small as possible, and make the safety properties checkable by tests instead of by promises.
 
