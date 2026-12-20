@@ -42,7 +42,7 @@ function triageInbox_(opts) {
     console.log('Run install() first.');
     return;
   }
-  const query = buildInboxQuery(Math.floor(cfg.installEpoch / 1000), opts.backlog);
+  const query = buildInboxQuery(cfg.installEpoch, opts.backlog);
   const pageSize = 50;
   const maxPages = opts.backlog ? 10 : 1;
   // Senders you marked "Not important" come first so they win over static rules.
@@ -62,6 +62,7 @@ function triageInbox_(opts) {
       if (seen && thread.getLastMessageDate().getTime() <= seen.at) continue;
       const msg = latestUnreadMessage_(thread);
       if (!msg) continue;
+      if (!arrivedAfterInstall(msg.getDate(), cfg.installEpoch, opts.backlog)) continue;
       if (seen && seen.messageId === msg.getId()) continue;
       handled++;
       try {
@@ -206,6 +207,39 @@ function removeTriggers_() {
   ScriptApp.getProjectTriggers()
     .filter((t) => TRIGGER_HANDLERS_.indexOf(t.getHandlerFunction()) >= 0)
     .forEach((t) => ScriptApp.deleteTrigger(t));
+}
+
+/**
+ * SETUP HELPER. Shows exactly what sortInbox sees and why it would skip each
+ * thread. Changes nothing (read-only).
+ */
+function debugInbox() {
+  const cfg = getConfig_();
+  const tz = Session.getScriptTimeZone();
+  const fmt = (d) => Utilities.formatDate(new Date(d), tz, 'yyyy-MM-dd HH:mm:ss');
+  const query = buildInboxQuery(cfg.installEpoch, false);
+  console.log('Time zone: ' + tz + ' | now: ' + fmt(Date.now()) + ' | DRY_RUN=' + cfg.dryRun);
+  console.log('INSTALL_EPOCH: ' + (cfg.installEpoch ? fmt(cfg.installEpoch) : 'NOT SET (run install)'));
+  console.log('Query used by sortInbox: ' + query);
+  const withAfter = GmailApp.search(query, 0, 20);
+  const allUnread = GmailApp.search('in:inbox is:unread', 0, 20);
+  const oldEpochQuery = 'in:inbox is:unread after:' + Math.floor(cfg.installEpoch / 1000);
+  console.log('Threads matching sortInbox query: ' + withAfter.length +
+    ' | unread in inbox, no date filter: ' + allUnread.length +
+    ' | old epoch-seconds query (' + oldEpochQuery + '): ' + GmailApp.search(oldEpochQuery, 0, 20).length);
+  allUnread.slice(0, 10).forEach((t) => {
+    const seen = parseSeenRecord(getSeen_(t.getId(), cfg.dryRun));
+    const msg = latestUnreadMessage_(t);
+    const inQuery = withAfter.some((x) => x.getId() === t.getId());
+    let verdict;
+    if (!inQuery) verdict = 'NOT matched by query';
+    else if (!msg) verdict = 'no unread message';
+    else if (!arrivedAfterInstall(msg.getDate(), cfg.installEpoch, false)) verdict = 'arrived before install (run processBacklog to sort it)';
+    else if (seen && t.getLastMessageDate().getTime() <= seen.at) verdict = 'already handled at ' + fmt(seen.at);
+    else if (seen && seen.messageId === msg.getId()) verdict = 'already handled (same message)';
+    else verdict = 'WOULD BE PROCESSED';
+    console.log('- "' + t.getFirstMessageSubject() + '" | last msg ' + fmt(t.getLastMessageDate()) + ' | ' + verdict);
+  });
 }
 
 /** SETUP HELPER. One harmless classification to check the key and model name. */

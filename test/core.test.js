@@ -156,8 +156,13 @@ test('queries and label search names', () => {
   assert.equal(c.labelSearchName('Jobs/Applications'), 'jobs-applications');
   assert.equal(c.labelSearchName('To Reply'), 'to-reply');
   assert.equal(c.labelSearchName('Bot/Processed'), 'bot-processed');
-  assert.equal(c.buildInboxQuery(1700000000, false), 'in:inbox is:unread after:1700000000');
-  assert.equal(c.buildInboxQuery(1700000000, true), 'in:inbox is:unread');
+  const install = Date.parse('2026-12-20T09:40:00Z');
+  assert.equal(c.buildInboxQuery(install, false), 'in:inbox is:unread after:2026/12/19');
+  assert.equal(c.buildInboxQuery(Date.parse('2026-01-01T00:10:00Z'), false), 'in:inbox is:unread after:2025/12/31');
+  assert.equal(c.buildInboxQuery(install, true), 'in:inbox is:unread');
+  assert.equal(c.arrivedAfterInstall(new Date(install + 60000), install, false), true);
+  assert.equal(c.arrivedAfterInstall(new Date(install - 60000), install, false), false);
+  assert.equal(c.arrivedAfterInstall(new Date(install - 60000), install, true), true);
   assert.equal(c.buildAccountsCleanupQuery(),
     'in:inbox label:accounts label:bot-processed -label:to-reply older_than:1d');
 });

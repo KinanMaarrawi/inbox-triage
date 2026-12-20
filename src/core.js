@@ -415,10 +415,26 @@ function labelSearchName(label) {
   return String(label).toLowerCase().replace(/[\/\s&]+/g, '-');
 }
 
-function buildInboxQuery(installEpochSec, backlog) {
+/**
+ * Gmail search for new unread inbox mail. Uses a whole-day `after:YYYY/MM/DD`
+ * (the documented form) starting the day BEFORE install, to be safe across
+ * time zones; the exact "arrived after install" check is done in code by
+ * arrivedAfterInstall(). (Epoch-second `after:` isn't reliable via GmailApp.)
+ */
+function buildInboxQuery(installEpochMs, backlog) {
   let q = 'in:inbox is:unread';
-  if (!backlog && installEpochSec) q += ' after:' + Number(installEpochSec);
+  if (!backlog && installEpochMs) {
+    const d = new Date(Number(installEpochMs) - 24 * 3600 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    q += ' after:' + d.getUTCFullYear() + '/' + pad(d.getUTCMonth() + 1) + '/' + pad(d.getUTCDate());
+  }
   return q;
+}
+
+/** Was this message received after install()? (Backlog runs take everything.) */
+function arrivedAfterInstall(messageDate, installEpochMs, backlog) {
+  if (backlog || !installEpochMs) return true;
+  return new Date(messageDate).getTime() >= Number(installEpochMs);
 }
 
 function buildAccountsCleanupQuery() {
@@ -540,7 +556,7 @@ if (typeof module !== 'undefined' && module.exports) {
     parseSender, domainMatches, normalizeText, findKeyword, ruleMatches, ruleSpecificity, matchRule, registrableLabel, stripComments, parseAuthResults, isSenderAuthenticated, defang, safeToCleanup,
     describeRule, decideFromRule, cleanSnippet, neutralizeDelimiters, buildPrompt, buildGeminiRequest,
     extractGeminiText, truncateWords, validateAiResult, decideActions, guardThreadActions, failureDecision, sanitizeCell,
-    labelSearchName, buildInboxQuery, buildAccountsCleanupQuery, makeSeenRecord, parseSeenRecord,
+    labelSearchName, buildInboxQuery, arrivedAfterInstall, buildAccountsCleanupQuery, makeSeenRecord, parseSeenRecord,
     shouldProcess, isOlderThan, parseBool, isRetryableStatus, backoffMs, clip, formatAlert, formatDigest,
   };
 }
