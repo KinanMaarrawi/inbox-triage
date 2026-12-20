@@ -127,7 +127,7 @@ function triageThread_(thread, msg, cfg) {
     }), cfg, alertKeyboard());
     if (tgId) {
       saveAlert_(tgId, { threadId: thread.getId(), messageId: msg.getId(), bucket: decision.bucket,
-        fromEmail: sender.email, toReply: actions.labels.indexOf(TO_REPLY) >= 0 });
+        fromEmail: sender.email, toReply: actions.labels.indexOf(TO_REPLY) >= 0, authed: authed });
     }
   }
   markSeen_(thread.getId(), msg.getId(), cfg.dryRun);

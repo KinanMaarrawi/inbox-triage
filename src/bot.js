@@ -118,12 +118,12 @@ function performAction_(tgMessageId, action, instruction, cfg) {
   if (action === 'archive' || action === 'notImportant') {
     if (alert.done === 'archive' || alert.done === 'notImportant') return { ok: false, toast: 'Already archived. Tap Undo to bring it back.' };
     botArchive_(thread);
-    if (action === 'notImportant' && alert.fromEmail) {
-      setLearnedRules_(addLearnedRule(getLearnedRules_(), alert.fromEmail, learnedBucketFor(alert.bucket), Date.now()));
-    }
-    markAlertDone_(tgMessageId, action);
-    logRow(action === 'notImportant' ? 'archived + sender filed quietly from now on' : 'archived');
-    return { ok: true, toast: 'Done', status: actionStatusLine(action, alert.fromEmail), keyboard: undoKeyboard() };
+    const learn = action === 'notImportant' && canLearnSender(alert);
+    if (learn) setLearnedRules_(addLearnedRule(getLearnedRules_(), alert.fromEmail, learnedBucketFor(alert.bucket), Date.now()));
+    markAlertDone_(tgMessageId, learn ? 'notImportant' : 'archive');
+    logRow(learn ? 'archived + sender filed quietly from now on' : 'archived');
+    const statusKey = action === 'notImportant' && !learn ? 'notImportantNoLearn' : action;
+    return { ok: true, toast: 'Done', status: actionStatusLine(statusKey, alert.fromEmail), keyboard: undoKeyboard() };
   }
 
   if (action === 'undo') {
@@ -149,11 +149,14 @@ function performAction_(tgMessageId, action, instruction, cfg) {
       body: message.getPlainBody(), instruction: instruction, ownerName: cfg.ownerName,
     }, cfg);
     if (!r.ok) return { ok: false, toast: 'Could not draft a reply (' + r.error + '). Nothing was saved.' };
+    const linksRemoved = r.value.includes('[link removed]');
     botSaveDraft_(message, r.value);
     logRow('draft saved' + (instruction ? ' (instruction: ' + instruction.slice(0, 100) + ')' : ''));
     return {
       ok: true, toast: 'Draft saved', status: actionStatusLine('draft'), keyboard: alertKeyboard(),
-      followUp: '📝 Draft saved in Gmail → Drafts. It is NOT sent; open it, edit, and send it yourself.\n\n' + defang(clip(r.value, 1500)),
+      followUp: '📝 Draft saved in Gmail → Drafts. It is NOT sent; open it, edit, and send it yourself.' +
+        (linksRemoved ? '\n(Links/addresses the AI wrote were removed. Add any you want yourself.)' : '') +
+        '\n\n' + defang(clip(r.value, 1500)),
     };
   }
   return { ok: false, toast: 'Unknown action.' };

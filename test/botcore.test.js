@@ -86,13 +86,18 @@ test('draft prompt: email is delimited data, your instruction is separate', () =
 test('validateDraft: strict shape, links removed', () => {
   assert.deepEqual(b.validateDraft('{"draft":"Hi Sara,\\nTuesday works.\\nKay"}'), { ok: true, value: 'Hi Sara,\nTuesday works.\nKay' });
   assert.equal(b.validateDraft('{"draft":"see https://evil.example/x and www.evil.example"}').value, 'see [link removed] and [link removed]');
+  const sneaky = b.validateDraft(JSON.stringify({ draft: 'Log in at evil.com/login, раураl.com, mail me@evil.io, mailto:x@y.z, javascript:alert(1), see example.co.uk.' })).value;
+  assert.ok(!/evil|раураl|example\.co|mailto|javascript|y\.z/i.test(sneaky), sneaky);
+  assert.match(sneaky, /\[link removed\]\.$/);
+  assert.equal(b.validateDraft('{"draft":"Tuesday at 3:30 works. Salary is 5.5k, e.g. fine."}').value, 'Tuesday at 3:30 works. Salary is 5.5k, e.g. fine.');
+  assert.equal(b.validateDraft('{"draft":"My portfolio: kay.dev/work. Thanks"}', 'mention my portfolio kay.dev/work').value, 'My portfolio: kay.dev/work. Thanks');
   ['', 'nope', '{}', '{"draft":""}', '{"draft":"x","to":"a@b.c"}', '[]', JSON.stringify({ draft: 'x'.repeat(5000) })]
     .forEach((t) => assert.equal(b.validateDraft(t).ok, false, t));
 });
 
 test('alert records round-trip; junk is rejected', () => {
-  const rec = b.makeAlertRecord({ threadId: 't1', messageId: 'm1', bucket: 'To Reply', fromEmail: 'A@B.co', toReply: true }, 9);
-  assert.deepEqual(b.parseAlertRecord(rec), { threadId: 't1', messageId: 'm1', bucket: 'To Reply', fromEmail: 'a@b.co', toReply: true, at: 9, done: null });
+  const rec = b.makeAlertRecord({ threadId: 't1', messageId: 'm1', bucket: 'To Reply', fromEmail: 'A@B.co', toReply: true, authed: true }, 9);
+  assert.deepEqual(b.parseAlertRecord(rec), { threadId: 't1', messageId: 'm1', bucket: 'To Reply', fromEmail: 'a@b.co', toReply: true, authed: true, at: 9, done: null });
   assert.equal(b.parseAlertRecord('{'), null);
   assert.equal(b.parseAlertRecord('{"t":1}'), null);
 });
@@ -105,4 +110,12 @@ test('status and help text', () => {
   assert.match(b.formatStatus({ now: 0, dryRun: false, model: 'm', aiToday: 0, aiCap: 1, aiPausedUntil: 0, lastRun: null, triggers: [], learned: 0, toReply: 0 }), /NONE: run install/);
   assert.match(b.helpText(), /never sent/i);
   assert.match(b.actionStatusLine('notImportant', 'a@evil.example'), /a at evil\[\.\]example/);
+});
+
+test('canLearnSender: only verified, non-security senders can be quieted', () => {
+  assert.equal(b.canLearnSender({ authed: true, fromEmail: 'a@b.co', bucket: 'To Reply' }), true);
+  assert.equal(b.canLearnSender({ authed: false, fromEmail: 'a@b.co', bucket: 'To Reply' }), false);
+  assert.equal(b.canLearnSender({ authed: true, fromEmail: 'a@b.co', bucket: 'Accounts' }), false);
+  assert.equal(b.canLearnSender({ authed: true, fromEmail: '', bucket: 'Money' }), false);
+  assert.equal(b.canLearnSender(b.parseAlertRecord(b.makeAlertRecord({ threadId: 't', messageId: 'm', bucket: 'Money', fromEmail: 'x@y.io' }, 1))), false);
 });

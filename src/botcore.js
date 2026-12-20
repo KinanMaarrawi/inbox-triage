@@ -147,8 +147,18 @@ function buildDraftRequest(prompt) {
   };
 }
 
-/** Validate the draft JSON. Links are removed: the bot never puts links in your mail. */
-function validateDraft(text) {
+/**
+ * Anything a mail client could turn into a link: scheme URIs (https:, mailto:,
+ * javascript:, …), www.*, bare domains/paths and email addresses, in any script.
+ */
+const LINKISH_RE_ = /(?:\b[a-z][a-z0-9+.-]*:(?:\/\/)?\S+)|(?:[\p{L}\p{N}._%+-]+@)?(?:[\p{L}\p{N}-]+[.\u3002\uFF0E\uFF61])+\p{L}{2,}\b(?:[\/?#]\S*)?/giu;
+
+/**
+ * Validate the draft JSON and remove links. A link-like token survives only if
+ * it appears verbatim in YOUR instruction (e.g. you asked it to mention your
+ * portfolio site); anything the email or model came up with is removed.
+ */
+function validateDraft(text, ownerInstruction) {
   let obj;
   try {
     obj = JSON.parse(String(text || ''));
@@ -160,10 +170,16 @@ function validateDraft(text) {
   }
   if (typeof obj.draft !== 'string' || !obj.draft.trim()) return { ok: false, error: 'empty draft' };
   if (obj.draft.length > DRAFT_MAX_CHARS) return { ok: false, error: 'draft too long' };
+  const allowed = String(ownerInstruction || '').toLowerCase();
   const draft = obj.draft
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .replace(/(?:https?|ftp):\/\/\S+/gi, '[link removed]')
-    .replace(/\bwww\.\S+/gi, '[link removed]')
+    .replace(LINKISH_RE_, (m) => {
+      const token = m.replace(/[.,;:!?)\]]+$/, '');
+      const trail = m.slice(token.length);
+      // Times like "3:30" and ratios aren't links; keep them.
+      if (/^\d+:\d+$/.test(token)) return m;
+      return (allowed && allowed.includes(token.toLowerCase()) ? token : '[link removed]') + trail;
+    })
     .trim();
   return { ok: true, value: draft };
 }
@@ -172,17 +188,26 @@ function validateDraft(text) {
 
 /** Telegram message id -> which email it was about. Stored as JSON in a Script Property. */
 function makeAlertRecord(r, nowMs) {
-  return JSON.stringify({ t: String(r.threadId), m: String(r.messageId), b: r.bucket, e: String(r.fromEmail || '').toLowerCase(), tr: !!r.toReply, at: nowMs });
+  return JSON.stringify({ t: String(r.threadId), m: String(r.messageId), b: r.bucket, e: String(r.fromEmail || '').toLowerCase(), tr: !!r.toReply, au: r.authed === true, at: nowMs });
 }
 
 function parseAlertRecord(json) {
   try {
     const o = JSON.parse(json);
     if (!o || typeof o.t !== 'string' || typeof o.m !== 'string') return null;
-    return { threadId: o.t, messageId: o.m, bucket: o.b, fromEmail: o.e || '', toReply: o.tr === true, at: Number(o.at) || 0, done: o.done || null };
+    return { threadId: o.t, messageId: o.m, bucket: o.b, fromEmail: o.e || '', toReply: o.tr === true, authed: o.au === true, at: Number(o.at) || 0, done: o.done || null };
   } catch (e) {
     return null;
   }
+}
+
+/**
+ * May "Not important" teach the bot to quiet this sender? Only if Gmail
+ * verified the sender (a spoofed From can't poison the real person's address)
+ * and it isn't Accounts/security mail.
+ */
+function canLearnSender(alert) {
+  return !!alert && alert.authed === true && !!alert.fromEmail && alert.bucket !== 'Accounts';
 }
 
 /** Status line appended to an alert after an action. */
@@ -190,6 +215,7 @@ function actionStatusLine(action, detail) {
   switch (action) {
     case 'archive': return '✅ Archived';
     case 'notImportant': return '🔕 Archived. Future mail from ' + defang(detail || 'this sender') + ' will be filed quietly';
+    case 'notImportantNoLearn': return '🔕 Archived (sender not verified or security mail, so not muted)';
     case 'draft': return '✍️ Draft saved in Gmail (not sent)';
     case 'undo': return '↩️ Undone: back in your inbox';
     default: return '';
@@ -216,6 +242,6 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     BOT_ACTIONS, alertKeyboard, undoKeyboard, parseCommand, parseSlashCommand, helpText, learnedBucketFor,
     addLearnedRule, removeLearnedRule, parseLearnedRules, buildDraftPrompt, buildDraftRequest, validateDraft,
-    makeAlertRecord, parseAlertRecord, actionStatusLine, formatStatus, DRAFT_BODY_CHARS,
+    makeAlertRecord, parseAlertRecord, canLearnSender, actionStatusLine, formatStatus, DRAFT_BODY_CHARS,
   };
 }

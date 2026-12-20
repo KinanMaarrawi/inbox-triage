@@ -98,5 +98,5 @@ function classifyWithAi_(email, cfg) {
 function draftWithAi_(d, cfg) {
   const r = geminiGenerate_(buildDraftRequest(buildDraftPrompt(d)), cfg);
   if (!r.ok) return r;
-  return validateDraft(extractGeminiText(r.json));
+  return validateDraft(extractGeminiText(r.json), d.instruction);
 }
