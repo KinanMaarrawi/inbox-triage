@@ -100,7 +100,8 @@ function printChatId() {
     return;
   }
   ids.forEach((id) => console.log('Chat ID: ' + id + '   (' + chats[id] + ')'));
-  console.log('Put your chat ID in the TELEGRAM_CHAT_ID Script Property, then run sendTestTelegram.');
+  console.log('Put YOUR chat ID (the one with your own name/@username) in the TELEGRAM_CHAT_ID Script Property, then run sendTestTelegram.');
+  if (ids.length > 1) console.log('⚠️ More than one chat has messaged this bot. Anyone can message a bot; only use the ID you recognise as your own.');
 }
 
 /** SETUP HELPER. Sends a test message. */

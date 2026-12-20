@@ -177,6 +177,12 @@ function statusText_(cfg) {
   });
 }
 
+/** "First Last @username (private)": enough to recognise your own account. */
+function describeChat_(chat) {
+  return [chat.first_name, chat.last_name, chat.title, chat.username && '@' + chat.username].filter(Boolean).join(' ') +
+    ' (' + (chat.type || '?') + ')';
+}
+
 /** SETUP HELPER. Lists senders you marked "Not important" (and lets you see what was learned). */
 function printLearnedRules() {
   const rules = getLearnedRules_();
@@ -222,12 +228,16 @@ function diagnose() {
       const chats = {};
       ups.forEach((u) => {
         const m = u.message || (u.callback_query && u.callback_query.message);
-        if (m && m.chat) chats[m.chat.id] = m.chat.type;
+        if (m && m.chat) chats[m.chat.id] = describeChat_(m.chat);
       });
       const ids = Object.keys(chats);
-      out.push('ℹ️ messages waiting to be picked up: ' + ups.length + (ids.length ? ' (from chat ' + ids.join(', ') + ')' : ''));
+      out.push('ℹ️ messages waiting to be picked up: ' + ups.length);
+      ids.forEach((id) => out.push('   from chat ' + id + ': ' + chats[id] + (String(id) === String(cfg.telegramChatId) ? ' (this is your TELEGRAM_CHAT_ID)' : '')));
       if (ids.length && cfg.telegramChatId && ids.indexOf(String(cfg.telegramChatId)) < 0) {
-        ok(false, 'those messages come from chat ' + ids.join(', ') + ' but TELEGRAM_CHAT_ID is ' + cfg.telegramChatId + '. Set it to ' + ids[0] + '.');
+        // Anyone can message a bot, so never suggest an ID taken from incoming messages.
+        ok(false, 'none of those messages come from your TELEGRAM_CHAT_ID (' + cfg.telegramChatId + '). If one of the chats ' +
+          'above is YOUR OWN account (check the name/@username), put that ID in TELEGRAM_CHAT_ID. ' +
+          'Anyone can message a bot: never use an ID you don\'t recognise, or that person controls the bot.');
       }
       if (ups.length && triggers.indexOf('pollTelegram') >= 0) {
         out.push('ℹ️ messages are waiting even though pollTelegram is installed: check ☰ Executions for red pollTelegram runs.');
