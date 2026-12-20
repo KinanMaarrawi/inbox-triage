@@ -170,7 +170,7 @@ function performAction_(tgMessageId, action, cfg) {
       fromName: sender.name, fromEmail: sender.email, subject: message.getSubject(),
       body: message.getPlainBody(), ownerName: ownerName_(cfg),
       today: todayText_(), timeZone: Session.getScriptTimeZone(),
-      availability: calendarAvailability_(cfg), workHours: cfg.workHours, workDays: cfg.workDays,
+      freeTimes: calendarFreeTimes_(cfg),
     }, cfg);
     if (!r.ok) return { ok: false, toast: 'Could not draft a reply (' + r.error + '). Nothing was saved. Tap Draft reply to try again.' };
     const linksRemoved = r.value.includes('[link removed]');
@@ -180,6 +180,7 @@ function performAction_(tgMessageId, action, cfg) {
       ok: true, toast: 'Draft saved', status: actionStatusLine('draft'), keyboard: alertKeyboard(),
       followUp: '📝 Draft saved in Gmail → Drafts. It is NOT sent: open it, edit if needed, and send it yourself.' +
         (linksRemoved ? '\n(Links the AI wrote were removed. Add any you want yourself.)' : '') +
+        (mentionsTimes(r.value) ? '\n🕒 It mentions days or times: check them against your calendar before sending.' : '') +
         '\n\n' + defang(clip(r.value, 1500)),
     };
   }

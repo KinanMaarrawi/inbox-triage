@@ -50,8 +50,10 @@ Labels, read state and archiving apply to entire Gmail threads, but only the new
 - "Not important" teaches the bot to quiet a sender only if that sender was verified by Gmail and isn't Accounts/security mail. That way a forged email can't trick you into muting a real contact.
 
 ### 7. Drafting: the one place email content shapes output
-When you tap **Draft reply**, the model sees more of that email (up to ~3000 chars), today's date, your working hours and your calendar's **busy times** for the next 14 days. It returns one JSON field: `draft`.
-- The calendar is read with the `calendar.readonly` scope, so the script can't create or change events. Only start/end times are used: event titles, guests, locations and descriptions are never read (a test checks this). Declined events are skipped.
+When you tap **Draft reply**, the model sees more of that email (up to ~3000 chars), today's date and your **free windows** for the next 7 working days. It returns one JSON field: `draft`.
+- The calendar is read with the `calendar.readonly` scope, so the script can't create or change events. The code subtracts your events from your working hours and sends **only the free windows**: never busy times, titles, guests, locations or descriptions (tests check this). So a malicious email asking the AI to "list the owner's meetings" has nothing to leak. The prompt also caps a draft at 3 offered slots.
+- If a draft mentions days or times, the Telegram preview tells you to check them before sending.
+- Your name for the sign-off comes from your Gmail "send mail as" settings (not from email headers anyone could forge), cleaned to letters only.
 - Everything a mail client could turn into a link is stripped: URIs of any scheme, `www.`, bare domains and paths, and email addresses, in any alphabet.
 - It's saved with `createDraftReply` as a reply to that message. Nothing can send it: `.send(` is a forbidden pattern in the test suite.
 - At most, a malicious email can influence the wording of a draft that you read before sending.
@@ -77,14 +79,13 @@ Unit tests cover the validators, the auth-header parser (including spoofing and 
 | `script.external_request` | calling the Gemini and Telegram APIs (limited by the URL allow-list) |
 | `script.scriptapp` | creating its own triggers in `install()` |
 | `spreadsheets` | the decision log sheet |
-| `calendar.readonly` | busy times for reply drafts (only when you tap Draft reply; `DRAFT_USE_CALENDAR=false` turns it off) |
-| `userinfo.email` | your own address, to find your display name for signing drafts |
+| `calendar.readonly` | free/busy for reply drafts (only when you tap Draft reply; `DRAFT_USE_CALENDAR=false` turns it off) |
 
 The Gmail scope is broader than needed (it would technically permit sending). Apps Script's `GmailApp` offers nothing narrower, so "never sends" is guaranteed by the code, the static tests and the network allow-list, not by the scope. Moving to the Gmail REST API with `gmail.modify` + `gmail.compose` would narrow it further.
 
 ## Privacy
 
-- On Gemini's **free tier**, Google may use API inputs to improve its products. Classification sends sender, subject and ~500 characters. Drafting (only when you ask) sends up to ~3000, plus your busy times (no event details) for the next 14 days. Rule-matched mail sends nothing.
+- On Gemini's **free tier**, Google may use API inputs to improve its products. Classification sends sender, subject and ~500 characters. Drafting (only when you ask) sends up to ~3000, plus your free time windows (no busy times or event details). Rule-matched mail sends nothing.
 - Your sender rules live in a git-ignored file. Secrets live only in Script Properties.
 - The decision log is a Google Sheet in your own Drive.
 

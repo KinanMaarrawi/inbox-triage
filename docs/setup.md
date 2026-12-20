@@ -59,7 +59,7 @@ In the editor: **⚙️ Project Settings → Script Properties → Add script pr
 | `TELEGRAM_CHAT_ID` | from `printChatId` | **required** |
 | `DRY_RUN` | `true` to start | set by `install()` |
 | `GEMINI_MODEL` | e.g. `gemini-3.5-flash-lite` | set by `install()` |
-| `OWNER_NAME` | your name for signing drafts; by default it's taken from your sent mail | optional |
+| `OWNER_NAME` | your name for signing drafts; by default it's your Gmail display name | optional |
 | `DRAFT_USE_CALENDAR` | `true` (default) / `false`: let drafts check your free/busy times | optional |
 | `WORK_HOURS` | default `09:00-18:00`: when drafts may propose meetings | optional |
 | `WORK_DAYS` | default `Mon-Fri`, e.g. `Sun-Thu` | optional |
@@ -96,7 +96,7 @@ Then run **`testGemini`**. It classifies a fake promo email that contains a prom
 **Buttons (these act for real even in dry-run):**
 - [ ] Tap **Archive** on the test alert: within a minute the email leaves your inbox. Tap **Undo**: it's back.
 - [ ] Tap **Draft reply**: you see "Writing a reply…", then a preview, and **Gmail → Drafts** has it, signed with your name. Check it is **not** in Sent.
-- [ ] Run `printAvailability` in the editor: it lists exactly the busy times drafts can see (times only, no titles).
+- [ ] Run `printAvailability` in the editor: it lists exactly the free windows drafts can see (nothing else from your calendar).
 - [ ] From a different Telegram account, send your bot `/status`. It should not answer.
 
 **Each day of the dry run:** skim the log sheet's *Bucket* and *Why* columns. Senders that show up often belong in `src/rules.local.js`.

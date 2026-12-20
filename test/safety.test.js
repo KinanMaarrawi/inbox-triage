@@ -39,10 +39,10 @@ test('no file calls a forbidden Gmail/mail operation', () => {
   }
 });
 
-test('advanced Gmail API: only Labels.create and read-only Messages.get (metadata)', () => {
+test('advanced Gmail API: only Labels.create, read-only Messages.get (metadata) and SendAs.list', () => {
   for (const [file, code] of Object.entries(sources)) {
-    const calls = code.match(/Gmail\.Users\.[A-Za-z]+\.[A-Za-z]+/g) || [];
-    calls.forEach((call) => assert.ok(['Gmail.Users.Labels.create', 'Gmail.Users.Messages.get'].includes(call), file + ': ' + call));
+    const calls = code.match(/Gmail\.Users\.[A-Za-z]+(\.[A-Za-z]+)+/g) || [];
+    calls.forEach((call) => assert.ok(['Gmail.Users.Labels.create', 'Gmail.Users.Messages.get', 'Gmail.Users.Settings.SendAs.list'].includes(call), file + ': ' + call));
     (code.match(/Gmail\.Users\.Messages\.get\([^)]*\)/g) || []).forEach((call) =>
       assert.match(call, /format: 'metadata'/, file + ': Messages.get must be metadata-only'));
   }
@@ -81,7 +81,7 @@ test('Telegram: fixed list of API methods, nothing that touches other chats', ()
   assert.ok(!/chat_id:\s*(?!c\.telegramChatId)[a-z]/i.test(t.replace(/chat_id: c\.telegramChatId/g, '')), 'messages only go to your chat');
 });
 
-test('calendar is read-only and only busy times leave it', () => {
+test('calendar is read-only and only computed free windows leave it', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(SRC, 'appsscript.json'), 'utf8'));
   const cal = manifest.oauthScopes.filter((x) => /calendar/.test(x));
   assert.deepEqual(cal, ['https://www.googleapis.com/auth/calendar.readonly']);
@@ -89,6 +89,9 @@ test('calendar is read-only and only busy times leave it', () => {
   assert.ok(!/\.(createEvent|createAllDayEvent|createEventSeries|createEventFromDescription|deleteEvent|setTitle|setTime|addGuest|removeGuest|setMyStatus)\(/.test(all), 'no calendar writes');
   const c = sources['calendar.js'];
   assert.ok(!/getTitle|getDescription|getGuestList|getLocation/.test(c), 'event titles/guests/descriptions never read');
+  const fn = c.slice(c.indexOf('function calendarFreeTimes_'), c.indexOf('function todayText_'));
+  assert.match(fn, /return groupByDay\(\s*free,/, 'only free windows are returned');
+  assert.ok(!/busy/.test(sources['bot.js']), 'busy times never reach the draft code');
 });
 
 test('typed text never triggers an email action (buttons only)', () => {

@@ -88,27 +88,22 @@ function botSaveDraft_(message, text) {
 }
 
 /**
- * Your display name for signing drafts: OWNER_NAME if set, otherwise the name
- * on your most recent sent email (cached in OWNER_NAME_AUTO).
+ * Your display name for signing drafts: OWNER_NAME if set, otherwise the
+ * display name in your Gmail "send mail as" settings (only you can change
+ * those, unlike From headers). Sanitised; cached in OWNER_NAME_AUTO.
  */
 function ownerName_(cfg) {
-  if (cfg.ownerName) return cfg.ownerName;
+  if (cfg.ownerName) return sanitizeName(cfg.ownerName);
   const p = props_();
   const cached = p.getProperty('OWNER_NAME_AUTO');
   if (cached !== null) return cached;
   let name = '';
   try {
-    const me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
-    const threads = GmailApp.search('in:sent', 0, 5);
-    for (const t of threads) {
-      const mine = t.getMessages().map((m) => parseSender(m.getFrom())).filter((s) => s.email === me && s.name !== s.email);
-      if (mine.length) {
-        name = mine[mine.length - 1].name;
-        break;
-      }
-    }
+    const list = Gmail.Users.Settings.SendAs.list('me').sendAs || [];
+    const primary = list.find((s) => s.isPrimary) || list[0];
+    name = sanitizeName(primary && primary.displayName);
   } catch (e) {
-    console.warn('Could not detect your name: ' + e);
+    console.warn('Could not read your Gmail display name: ' + e);
   }
   p.setProperty('OWNER_NAME_AUTO', name);
   return name;
