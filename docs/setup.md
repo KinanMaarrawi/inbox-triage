@@ -128,7 +128,7 @@ Senders you mark **🔕 Not important** in Telegram are stored separately. Run `
 | `printChatId` finds nothing | Send your bot a message first. If `install()` already ran, the bot has read it; run `uninstall`, message the bot, run `printChatId`, then `install` again. |
 | ⚠️ *Gemini returned HTTP 400/403/404* | Wrong `GEMINI_API_KEY` or `GEMINI_MODEL`. AI pauses for an hour, and emails wait in the inbox in the meantime. |
 | `/status` says "AI paused" | It hit a rate limit (429) and resumes on its own. Lower `AI_DAILY_CAP` if it keeps happening. |
-| Buttons do nothing | Check `pollTelegram` in Executions. Alerts older than 30 days stop responding. |
+| Bot doesn't answer, or buttons do nothing | Run **`diagnose`**: it checks the token, chat ID, triggers and webhook, and says what to fix. Alerts older than 30 days stop responding. |
 | *Service using too much computer time for one day* | Free accounts get 90 min/day of trigger time. Set `TELEGRAM_POLL_MINUTES=5` and re-run `install`. |
 | An email seems missing | Nothing is ever deleted. Search Gmail for `label:bot-processed` plus a word from it, or check the log sheet. |
 | A sender keeps getting misfiled | Add a rule for it in `src/rules.local.js`. |

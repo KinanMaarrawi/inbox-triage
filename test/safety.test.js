@@ -76,7 +76,7 @@ test('Telegram: fixed list of API methods, nothing that touches other chats', ()
   const m = /TELEGRAM_METHODS_ = \[([^\]]*)\]/.exec(t);
   assert.ok(m);
   assert.deepEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')).sort(),
-    ['answerCallbackQuery', 'editMessageText', 'getUpdates', 'sendMessage']);
+    ['answerCallbackQuery', 'editMessageText', 'getMe', 'getUpdates', 'getWebhookInfo', 'sendMessage']);
   assert.match(t, /chat_id: c\.telegramChatId/);
   assert.ok(!/chat_id:\s*(?!c\.telegramChatId)[a-z]/i.test(t.replace(/chat_id: c\.telegramChatId/g, '')), 'messages only go to your chat');
 });

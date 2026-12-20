@@ -191,3 +191,52 @@ function forgetLearnedSender() {
   setLearnedRules_(removeLearnedRule(getLearnedRules_(), address));
   console.log('Forgot ' + address);
 }
+
+/**
+ * SETUP HELPER. Checks every link between Telegram and this script and prints
+ * what's wrong. Safe to run any time; never prints the token.
+ */
+function diagnose() {
+  const cfg = getConfig_();
+  const out = [];
+  const ok = (good, msg) => out.push((good ? '✅ ' : '❌ ') + msg);
+
+  ok(!!cfg.telegramToken, 'TELEGRAM_BOT_TOKEN is ' + (cfg.telegramToken ? 'set' : 'MISSING (Project Settings → Script Properties)'));
+  ok(/^-?\d+$/.test(cfg.telegramChatId), 'TELEGRAM_CHAT_ID is ' + (cfg.telegramChatId ? (/^-?\d+$/.test(cfg.telegramChatId) ? 'set (' + cfg.telegramChatId + ')' : 'not a number: "' + cfg.telegramChatId + '"') : 'MISSING (run printChatId)'));
+
+  const triggers = ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction());
+  ['sortInbox', 'pollTelegram', 'dailyDigest'].forEach((h) =>
+    ok(triggers.indexOf(h) >= 0, 'trigger ' + h + (triggers.indexOf(h) >= 0 ? ' installed' : ' MISSING (run install)')));
+  ok(!!cfg.installEpoch, 'install() ' + (cfg.installEpoch ? 'has run' : 'has NOT run yet'));
+  ok(!!cfg.geminiKey, 'GEMINI_API_KEY is ' + (cfg.geminiKey ? 'set' : 'MISSING'));
+  out.push('ℹ️ DRY_RUN = ' + cfg.dryRun);
+
+  if (cfg.telegramToken) {
+    const me = tgCall_('getMe', {}, cfg);
+    ok(!!me, me ? 'token works: bot is @' + me.username + '. Make sure that is the bot you are messaging.' : 'token REJECTED by Telegram (revoked or mistyped? paste the newest one from BotFather)');
+    if (me) {
+      const hook = tgCall_('getWebhookInfo', {}, cfg);
+      ok(!hook || !hook.url, hook && hook.url ? 'a webhook is set on this bot, which blocks polling' : 'no webhook (good, polling can work)');
+      // getUpdates WITHOUT an offset only peeks; it doesn't mark anything as read.
+      const ups = tgCall_('getUpdates', {}, cfg) || [];
+      const chats = {};
+      ups.forEach((u) => {
+        const m = u.message || (u.callback_query && u.callback_query.message);
+        if (m && m.chat) chats[m.chat.id] = m.chat.type;
+      });
+      const ids = Object.keys(chats);
+      out.push('ℹ️ messages waiting to be picked up: ' + ups.length + (ids.length ? ' (from chat ' + ids.join(', ') + ')' : ''));
+      if (ids.length && cfg.telegramChatId && ids.indexOf(String(cfg.telegramChatId)) < 0) {
+        ok(false, 'those messages come from chat ' + ids.join(', ') + ' but TELEGRAM_CHAT_ID is ' + cfg.telegramChatId + '. Set it to ' + ids[0] + '.');
+      }
+      if (ups.length && triggers.indexOf('pollTelegram') >= 0) {
+        out.push('ℹ️ messages are waiting even though pollTelegram is installed: check ☰ Executions for red pollTelegram runs.');
+      }
+      if (cfg.telegramChatId) {
+        const sent = sendTelegram_('🩺 diagnose: if you can read this, sending works.', cfg);
+        ok(!!sent, sent ? 'test message sent to your chat' : 'could not send to TELEGRAM_CHAT_ID (wrong id, or you never pressed Start on the bot)');
+      }
+    }
+  }
+  console.log(out.join('\n'));
+}

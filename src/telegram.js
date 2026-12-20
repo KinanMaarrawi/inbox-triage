@@ -7,7 +7,7 @@
  */
 
 const TELEGRAM_BASE_ = 'https://api.telegram.org/bot';
-const TELEGRAM_METHODS_ = ['sendMessage', 'editMessageText', 'answerCallbackQuery', 'getUpdates'];
+const TELEGRAM_METHODS_ = ['sendMessage', 'editMessageText', 'answerCallbackQuery', 'getUpdates', 'getMe', 'getWebhookInfo'];
 
 /** Call a Bot API method. Returns the parsed `result`, or null. Never logs the URL (it holds the token). */
 function tgCall_(method, payload, cfg) {
