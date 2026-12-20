@@ -34,3 +34,12 @@ test('example rules behave', () => {
   assert.equal(ex('LinkedIn <messages-noreply@linkedin.com>', 'You have a new message'), null);
   assert.equal(ex('Friend <friend@gmail.com>', 'hi'), null);
 });
+
+test('examples/rules.local.js (the starter users copy) is valid', () => {
+  const { LOCAL_RULES } = require('../examples/rules.local.js');
+  assert.ok(LOCAL_RULES.length > 0);
+  LOCAL_RULES.forEach((r, i) => {
+    assert.ok(c.BUCKETS.includes(r.bucket), 'example rule ' + i);
+    assert.equal(['address', 'domain', 'domainLabel'].filter((k) => r[k]).length, 1, 'example rule ' + i);
+  });
+});

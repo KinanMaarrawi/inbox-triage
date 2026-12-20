@@ -1,7 +1,7 @@
 /**
  * main.js: entry points.
  *   sortInbox()       every 5 min (trigger): triage new mail, then Accounts cleanup
- *   dailyDigest()     ~08:00 Asia/Damascus (trigger): Telegram digest + state pruning
+ *   dailyDigest()     daily at DIGEST_HOUR (default 8) in the script's time zone: Telegram digest + state pruning
  *   pollTelegram()    every minute (trigger, in bot.js): your button taps and replies
  *   install()         run once by hand: labels, defaults, triggers
  *   uninstall()       removes the triggers
@@ -185,7 +185,9 @@ function install() {
 
   removeTriggers_();
   ScriptApp.newTrigger('sortInbox').timeBased().everyMinutes(5).create();
-  ScriptApp.newTrigger('dailyDigest').timeBased().atHour(8).everyDays(1).inTimezone('Asia/Damascus').create();
+  // Digest hour (DIGEST_HOUR, default 8) in the time zone from appsscript.json.
+  const digestHour = Math.min(23, Math.max(0, parseInt(p.getProperty('DIGEST_HOUR'), 10) || 8));
+  ScriptApp.newTrigger('dailyDigest').timeBased().atHour(digestHour).everyDays(1).inTimezone(Session.getScriptTimeZone()).create();
   ScriptApp.newTrigger('pollTelegram').timeBased().everyMinutes(getConfig_().pollMinutes).create();
 
   console.log('Log sheet: ' + logSheet_().getParent().getUrl());

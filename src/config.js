@@ -11,6 +11,7 @@
  *   MAX_THREADS_PER_RUN  optional (default 20)
  *   OWNER_NAME           optional, your first name for signing drafts
  *   TELEGRAM_POLL_MINUTES optional, 1 (default) / 5 / 10: how often button taps are picked up
+ *   DIGEST_HOUR          optional, 0-23 (default 8), in the time zone set in appsscript.json
  * Written by the script:
  *   INSTALL_EPOCH, LOG_SHEET_ID, LEARNED_RULES, seen:*, fail:*, aiCount:*, aiPausedUntil,
  *   tg:* (alert message → email), tgOffset, lastRun

@@ -111,7 +111,7 @@ test('manifest allow-lists exactly the two API hosts', () => {
     'https://generativelanguage.googleapis.com/v1beta/models/',
   ]);
   assert.equal(manifest.runtimeVersion, 'V8');
-  assert.equal(manifest.timeZone, 'Asia/Damascus');
+  assert.match(manifest.timeZone, /^[A-Za-z_]+\/[A-Za-z_\/+-]+$|^UTC$/, 'timeZone must be an IANA name');
 });
 
 test('no secrets committed in src/', () => {

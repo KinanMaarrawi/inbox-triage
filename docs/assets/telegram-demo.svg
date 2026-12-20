@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="468" viewBox="0 0 760 468" role="img" aria-label="Illustration: a Telegram alert from the inbox-triage bot with Archive, Not important and Draft reply buttons, a reply asking for a draft, and the bot confirming the draft was saved but not sent.">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .t { fill: #e9eef4; font-size: 14px; }
+    .b { fill: #ffffff; font-size: 14px; font-weight: 600; }
+    .m { fill: #8b9bab; font-size: 13px; }
+    .btn { fill: #ffffff; font-size: 14px; font-weight: 500; }
+  </style>
+  <rect width="760" height="468" rx="16" fill="#0e1621"/>
+  <!-- header -->
+  <rect width="760" height="56" rx="16" fill="#17212b"/>
+  <rect y="40" width="760" height="16" fill="#17212b"/>
+  <circle cx="36" cy="28" r="16" fill="#5288c1"/>
+  <path d="M27 22h18v12H27z M27 22l9 7 9-7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <text x="62" y="25" class="b">Inbox Triage</text>
+  <text x="62" y="43" class="m">bot</text>
+
+  <!-- alert -->
+  <rect x="24" y="74" width="452" height="114" rx="12" fill="#182533"/>
+  <text x="40" y="99" class="b">Sara (sara at company[.]com)</text>
+  <text x="40" y="123" class="t">Subject: Interview next week?</text>
+  <text x="40" y="147" class="t">Why: Recruiter asks about interview availability</text>
+  <text x="40" y="171" class="m">Bucket: To Reply</text>
+  <rect x="24" y="194" width="223" height="36" rx="8" fill="#2b5278"/>
+  <text x="135.5" y="217" class="btn" text-anchor="middle">Archive</text>
+  <rect x="253" y="194" width="223" height="36" rx="8" fill="#2b5278"/>
+  <text x="364.5" y="217" class="btn" text-anchor="middle">Not important</text>
+  <rect x="24" y="236" width="452" height="36" rx="8" fill="#2b5278"/>
+  <text x="250" y="259" class="btn" text-anchor="middle">Draft reply</text>
+
+  <!-- your reply -->
+  <rect x="420" y="292" width="316" height="46" rx="12" fill="#2b5278"/>
+  <text x="436" y="320" class="t">draft a reply saying Tuesday 3pm works</text>
+
+  <!-- bot confirmation -->
+  <rect x="24" y="356" width="540" height="92" rx="12" fill="#182533"/>
+  <text x="40" y="381" class="b">Draft saved in Gmail → Drafts. It is NOT sent.</text>
+  <text x="40" y="406" class="t">Hi Sara, thanks for reaching out. Tuesday at 3pm</text>
+  <text x="40" y="428" class="t">works well for me. Best, Kinan</text>
+</svg>

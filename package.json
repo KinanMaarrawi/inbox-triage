@@ -2,7 +2,7 @@
   "name": "inbox-triage",
   "version": "1.0.0",
   "private": true,
-  "description": "Personal Gmail triage agent on Google Apps Script: rules first, Gemini for unknown senders, Telegram alerts.",
+  "description": "Gmail triage agent on Google Apps Script: rules first, Gemini Flash-Lite for unknown senders, Telegram alerts and actions. Prompt-injection-safe by design.",
   "license": "MIT",
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -10,5 +10,19 @@
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KinanMaarrawi/inbox-triage.git"
+  },
+  "author": "KinanMaarrawi (https://github.com/KinanMaarrawi)",
+  "keywords": [
+    "gmail",
+    "google-apps-script",
+    "gemini",
+    "llm",
+    "prompt-injection",
+    "telegram-bot",
+    "email-automation"
+  ]
 }

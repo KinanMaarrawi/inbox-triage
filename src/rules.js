@@ -4,7 +4,7 @@
  * Your real rules live in src/rules.local.js (git-ignored, still pushed to
  * Apps Script by clasp). If that file exists, it is used INSTEAD of the
  * EXAMPLE_RULES below, so the public repo never contains your senders.
- * To start: cp src/rules.example.local.js src/rules.local.js  (or copy EXAMPLE_RULES).
+ * To start: cp examples/rules.local.js src/rules.local.js
  *
  * Rule shapes (most specific match wins: address > longer domain > shorter domain > label):
  *   { bucket, address: 'someone@example.com' }   exact address
