@@ -170,7 +170,9 @@ function validateDraft(text, ownerInstruction) {
   }
   if (typeof obj.draft !== 'string' || !obj.draft.trim()) return { ok: false, error: 'empty draft' };
   if (obj.draft.length > DRAFT_MAX_CHARS) return { ok: false, error: 'draft too long' };
-  const allowed = String(ownerInstruction || '').toLowerCase();
+  // Exact link tokens from YOUR instruction only (not substrings of it).
+  const allowed = new Set((String(ownerInstruction || '').match(LINKISH_RE_) || [])
+    .map((m) => m.replace(/[.,;:!?)\]]+$/, '').toLowerCase()));
   const draft = obj.draft
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(LINKISH_RE_, (m) => {
@@ -178,7 +180,7 @@ function validateDraft(text, ownerInstruction) {
       const trail = m.slice(token.length);
       // Times like "3:30" and ratios aren't links; keep them.
       if (/^\d+:\d+$/.test(token)) return m;
-      return (allowed && allowed.includes(token.toLowerCase()) ? token : '[link removed]') + trail;
+      return (allowed.has(token.toLowerCase()) ? token : '[link removed]') + trail;
     })
     .trim();
   return { ok: true, value: draft };

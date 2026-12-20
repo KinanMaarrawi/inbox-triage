@@ -91,6 +91,10 @@ test('validateDraft: strict shape, links removed', () => {
   assert.match(sneaky, /\[link removed\]\.$/);
   assert.equal(b.validateDraft('{"draft":"Tuesday at 3:30 works. Salary is 5.5k, e.g. fine."}').value, 'Tuesday at 3:30 works. Salary is 5.5k, e.g. fine.');
   assert.equal(b.validateDraft('{"draft":"My portfolio: kay.dev/work. Thanks"}', 'mention my portfolio kay.dev/work').value, 'My portfolio: kay.dev/work. Thanks');
+  // only exact tokens from the instruction survive, not substrings of them
+  assert.equal(b.validateDraft('{"draft":"See kay.dev now"}', 'mention kay.dev/work').value, 'See [link removed] now');
+  assert.equal(b.validateDraft('{"draft":"See ay.dev/work"}', 'mention kay.dev/work').value, 'See [link removed]');
+  assert.equal(b.validateDraft('{"draft":"Mail KAY@me.dev"}', 'tell them to mail kay@me.dev.').value, 'Mail KAY@me.dev');
   ['', 'nope', '{}', '{"draft":""}', '{"draft":"x","to":"a@b.c"}', '[]', JSON.stringify({ draft: 'x'.repeat(5000) })]
     .forEach((t) => assert.equal(b.validateDraft(t).ok, false, t));
 });
