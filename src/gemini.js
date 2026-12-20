@@ -3,7 +3,7 @@
  *   classifyWithAi_  sends only sender name/address, subject and the first
  *                    ~500 chars of plain text (links stripped).
  *   draftWithAi_     only when YOU tap "Draft reply": sends up to ~3000 chars
- *                    of the email plus your instruction, returns draft text.
+ *                    of the email plus your busy TIMES (no event titles), returns draft text.
  * Both return validated results or typed failures; they never throw.
  *
  * Classification result: { ok: true, value: { bucket, needsMe, why } }
@@ -94,9 +94,9 @@ function classifyWithAi_(email, cfg) {
   return v.ok ? v : { ok: false, countsAsFailure: true, error: 'invalid model output: ' + v.error };
 }
 
-/** d: { fromName, fromEmail, subject, body, instruction, ownerName }. Returns { ok, value: draftText } or { ok: false, error }. */
+/** d: see buildDraftPrompt(). Returns { ok, value: draftText } or { ok: false, error }. */
 function draftWithAi_(d, cfg) {
   const r = geminiGenerate_(buildDraftRequest(buildDraftPrompt(d)), cfg);
   if (!r.ok) return r;
-  return validateDraft(extractGeminiText(r.json), d.instruction);
+  return validateDraft(extractGeminiText(r.json));
 }

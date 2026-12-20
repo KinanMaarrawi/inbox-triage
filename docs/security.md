@@ -43,15 +43,16 @@ Labels, read state and archiving apply to entire Gmail threads, but only the new
 ### 6. The Telegram bot obeys only you, with fixed verbs
 - Updates are acted on only if they come from your **private chat ID**. Anyone else who finds the bot gets silence.
 - Buttons carry only an action name (`archive`, `notImportant`, `draft`, `undo`). The email they refer to is looked up from the alert's Telegram message ID, in a mapping the script wrote itself, so a crafted button press can't point at a different email.
-- Typed replies are mapped to the same verbs by a keyword parser, not by an AI.
-- The transport can call only 4 Bot API methods and only ever sends to your chat.
+- It's buttons-only. Typed text can only open Status, Digest or Help; it never reaches an email action (a test checks this).
+- The transport can call only 7 fixed Bot API methods and only ever sends to your chat.
 - It uses polling, not a webhook: Apps Script web apps can't read request headers, so they can't verify Telegram's webhook secret.
 - The update offset is advanced *before* acting, so an action runs at most once, even after a crash.
 - "Not important" teaches the bot to quiet a sender only if that sender was verified by Gmail and isn't Accounts/security mail. That way a forged email can't trick you into muting a real contact.
 
 ### 7. Drafting: the one place email content shapes output
-When you tap **Draft reply**, the model sees more of that email (up to ~3000 chars) plus your instruction, and returns one JSON field: `draft`.
-- Everything a mail client could turn into a link is stripped: URIs of any scheme, `www.`, bare domains and paths, and email addresses, in any alphabet. The only exception is an exact link token that appears in *your* instruction.
+When you tap **Draft reply**, the model sees more of that email (up to ~3000 chars), today's date, your working hours and your calendar's **busy times** for the next 14 days. It returns one JSON field: `draft`.
+- The calendar is read with the `calendar.readonly` scope, so the script can't create or change events. Only start/end times are used: event titles, guests, locations and descriptions are never read (a test checks this). Declined events are skipped.
+- Everything a mail client could turn into a link is stripped: URIs of any scheme, `www.`, bare domains and paths, and email addresses, in any alphabet.
 - It's saved with `createDraftReply` as a reply to that message. Nothing can send it: `.send(` is a forbidden pattern in the test suite.
 - At most, a malicious email can influence the wording of a draft that you read before sending.
 
@@ -76,12 +77,14 @@ Unit tests cover the validators, the auth-header parser (including spoofing and 
 | `script.external_request` | calling the Gemini and Telegram APIs (limited by the URL allow-list) |
 | `script.scriptapp` | creating its own triggers in `install()` |
 | `spreadsheets` | the decision log sheet |
+| `calendar.readonly` | busy times for reply drafts (only when you tap Draft reply; `DRAFT_USE_CALENDAR=false` turns it off) |
+| `userinfo.email` | your own address, to find your display name for signing drafts |
 
 The Gmail scope is broader than needed (it would technically permit sending). Apps Script's `GmailApp` offers nothing narrower, so "never sends" is guaranteed by the code, the static tests and the network allow-list, not by the scope. Moving to the Gmail REST API with `gmail.modify` + `gmail.compose` would narrow it further.
 
 ## Privacy
 
-- On Gemini's **free tier**, Google may use API inputs to improve its products. Classification sends sender, subject and ~500 characters. Drafting (only when you ask) sends up to ~3000. Rule-matched mail sends nothing.
+- On Gemini's **free tier**, Google may use API inputs to improve its products. Classification sends sender, subject and ~500 characters. Drafting (only when you ask) sends up to ~3000, plus your busy times (no event details) for the next 14 days. Rule-matched mail sends nothing.
 - Your sender rules live in a git-ignored file. Secrets live only in Script Properties.
 - The decision log is a Google Sheet in your own Drive.
 

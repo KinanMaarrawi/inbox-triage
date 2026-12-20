@@ -1,18 +1,20 @@
 /**
  * bot.js: two-way Telegram. A trigger runs pollTelegram() every minute and
- * picks up button taps and replies.
+ * picks up button taps and menu presses.
  *
- * Who can command it: only messages from YOUR private chat (TELEGRAM_CHAT_ID).
- * Anyone else who finds the bot is ignored.
- * What it can do: the fixed BOT_ACTIONS in botcore.js. Typed text is mapped to
- * one of them by a keyword parser, not by an AI. The email an alert is about
- * is looked up from the alert's Telegram message id, which we stored when we
- * sent it; buttons carry no email ids.
+ * Who can command it: only YOUR private chat (TELEGRAM_CHAT_ID). Anyone else
+ * who finds the bot is ignored.
+ * What it can do: the fixed BOT_ACTIONS in botcore.js, chosen by buttons.
+ * There's no free-text command path. The email an alert is about is looked up
+ * from the alert's Telegram message id, which we stored when we sent it;
+ * buttons carry no email ids.
  * Polling instead of a webhook: Apps Script web apps can't read request headers,
  * so they can't verify Telegram's webhook secret. Polling needs no public URL.
  */
 
 const STATUS_SEP_ = '\n\n— ';
+const LINGER_MS_ = 45 * 1000; // after a tap, keep listening this long so the next tap is near-instant
+const LONG_POLL_S_ = 20;
 
 function pollTelegram() {
   const lock = LockService.getUserLock(); // separate from sortInbox's script lock, so taps aren't blocked by a long sort
@@ -20,26 +22,38 @@ function pollTelegram() {
   try {
     const cfg = getConfig_();
     if (!cfg.telegramToken || !cfg.telegramChatId) return;
-    const p = props_();
-    const offset = parseInt(p.getProperty('tgOffset'), 10) || 0;
-    const updates = tgCall_('getUpdates', {
-      offset: offset || null,
-      timeout: 0,
-      allowed_updates: ['message', 'callback_query'],
-    }, cfg);
-    if (!updates || !updates.length) return;
-    updates.forEach((u) => {
-      // Advance the offset BEFORE acting: an action runs at most once, even if we crash.
-      p.setProperty('tgOffset', String(u.update_id + 1));
-      try {
-        handleUpdate_(u, cfg);
-      } catch (e) {
-        console.error('Telegram update failed: ' + e);
-      }
-    });
+    const started = Date.now();
+    if (!pollOnce_(cfg, 0)) return;
+    // You're active: wait for the next tap with long polling instead of making you wait for the next minute.
+    while (Date.now() - started < LINGER_MS_) {
+      const left = Math.floor((LINGER_MS_ - (Date.now() - started)) / 1000);
+      if (left < 2) break;
+      pollOnce_(cfg, Math.min(LONG_POLL_S_, left));
+    }
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Fetch and handle one batch of updates. Returns how many there were. */
+function pollOnce_(cfg, timeoutS) {
+  const p = props_();
+  const offset = parseInt(p.getProperty('tgOffset'), 10) || 0;
+  const updates = tgCall_('getUpdates', {
+    offset: offset || null,
+    timeout: timeoutS,
+    allowed_updates: ['message', 'callback_query'],
+  }, cfg) || [];
+  updates.forEach((u) => {
+    // Advance the offset BEFORE acting: an action runs at most once, even if we crash.
+    p.setProperty('tgOffset', String(u.update_id + 1));
+    try {
+      handleUpdate_(u, cfg);
+    } catch (e) {
+      console.error('Telegram update failed: ' + e);
+    }
+  });
+  return updates.length;
 }
 
 function isOwnerChat_(chat, from, cfg) {
@@ -53,6 +67,11 @@ function handleUpdate_(u, cfg) {
   if (u.message) return handleMessage_(u.message, cfg);
 }
 
+/** The alert text without any earlier status line. */
+function alertBase_(msg) {
+  return String(msg.text || '').split(STATUS_SEP_)[0];
+}
+
 function handleButton_(q, cfg) {
   const msg = q.message;
   if (!msg || !isOwnerChat_(msg.chat, q.from, cfg)) {
@@ -64,45 +83,48 @@ function handleButton_(q, cfg) {
     answerCallback_(q.id, 'Unknown action.', cfg);
     return;
   }
-  answerCallback_(q.id, action === 'draft' ? 'Drafting…' : null, cfg); // stop the spinner right away
-  const res = performAction_(msg.message_id, action, '', cfg);
-  if (res.ok) {
-    editTelegramText_(msg.message_id, String(msg.text || '').split(STATUS_SEP_)[0] + STATUS_SEP_ + res.status, res.keyboard, cfg);
+  const base = alertBase_(msg);
+
+  if (action === 'draft') {
+    answerCallback_(q.id, '✍️ On it…', cfg); // stops the button spinner right away
+    // Show progress on the alert itself (buttons hidden so it can't be tapped twice) and in a reply.
+    editTelegramText_(msg.message_id, base + STATUS_SEP_ + actionStatusLine('drafting'), { inline_keyboard: [] }, cfg);
+    const working = sendTelegram_('✍️ Writing a reply' + (cfg.draftUseCalendar ? ' and checking your calendar' : '') +
+      '… (usually 5–20 seconds)', cfg, null, msg.message_id);
+    let res;
+    try {
+      res = performAction_(msg.message_id, 'draft', cfg);
+    } catch (e) {
+      console.error('Draft failed: ' + e);
+      res = { ok: false, toast: 'Something went wrong while drafting. Nothing was saved.' };
+    }
+    const result = res.ok ? res.followUp : '⚠️ ' + res.toast;
+    if (!working || !editTelegramText_(working, result, null, cfg)) sendTelegram_(result, cfg, null, msg.message_id);
+    editTelegramText_(msg.message_id, base + STATUS_SEP_ + actionStatusLine(res.ok ? 'draft' : 'draftFailed'), alertKeyboard(), cfg);
+    return;
   }
-  if (res.followUp) sendTelegram_(res.followUp, cfg, null, msg.message_id);
-  else if (!res.ok) sendTelegram_('⚠️ ' + res.toast, cfg, null, msg.message_id);
+
+  const res = performAction_(msg.message_id, action, cfg);
+  answerCallback_(q.id, res.ok ? res.toast : res.toast.slice(0, 190), cfg);
+  if (res.ok) editTelegramText_(msg.message_id, base + STATUS_SEP_ + res.status, res.keyboard, cfg);
+  else sendTelegram_('⚠️ ' + res.toast, cfg, null, msg.message_id);
 }
 
 function handleMessage_(m, cfg) {
   if (!isOwnerChat_(m.chat, m.from, cfg)) return; // strangers get silence
-  const text = String(m.text || '');
-
-  const slash = parseSlashCommand(text);
-  if (slash === 'start' || slash === 'help') return sendTelegram_(helpText(), cfg);
-  if (slash === 'status') return sendTelegram_(statusText_(cfg), cfg);
-  if (slash === 'digest') return sendDigest_(cfg);
-
-  const target = m.reply_to_message;
-  if (!target) {
-    return sendTelegram_('To act on an email, reply to its alert (swipe left on it) or tap its buttons. /help for more.', cfg);
-  }
-  const cmd = parseCommand(text);
-  if (!cmd.action) {
-    return sendTelegram_('I didn\'t get that. Try "archive", "not important", "undo" or "draft a reply saying …".', cfg, null, m.message_id);
-  }
-  if (cmd.action === 'draft') sendTelegram_('✍️ Drafting…', cfg, null, m.message_id);
-  const res = performAction_(target.message_id, cmd.action, cmd.instruction || '', cfg);
-  if (res.ok && target.from && target.from.is_bot) {
-    editTelegramText_(target.message_id, String(target.text || '').split(STATUS_SEP_)[0] + STATUS_SEP_ + res.status, res.keyboard, cfg);
-  }
-  sendTelegram_(res.followUp || (res.ok ? res.status : '⚠️ ' + res.toast), cfg, null, m.message_id);
+  const cmd = parseSlashCommand(m.text) || parseMenuText(m.text);
+  if (cmd === 'start' || cmd === 'help') return sendTelegram_(helpText(), cfg, menuKeyboard());
+  if (cmd === 'status') return sendTelegram_(statusText_(cfg), cfg, menuKeyboard());
+  if (cmd === 'digest') return sendDigest_(cfg);
+  // Buttons only: typed text never triggers an action.
+  return sendTelegram_('I work with buttons: tap the ones under an alert, or use the menu below.', cfg, menuKeyboard(), m.message_id);
 }
 
 /**
  * Do one action on the email behind a Telegram alert.
  * Returns { ok, toast, status, keyboard, followUp }.
  */
-function performAction_(tgMessageId, action, instruction, cfg) {
+function performAction_(tgMessageId, action, cfg) {
   const alert = getAlert_(tgMessageId);
   if (!alert) return { ok: false, toast: 'I don\'t know which email that was (not an alert, or older than 30 days).' };
   let thread = null;
@@ -123,7 +145,7 @@ function performAction_(tgMessageId, action, instruction, cfg) {
     markAlertDone_(tgMessageId, learn ? 'notImportant' : 'archive');
     logRow(learn ? 'archived + sender filed quietly from now on' : 'archived');
     const statusKey = action === 'notImportant' && !learn ? 'notImportantNoLearn' : action;
-    return { ok: true, toast: 'Done', status: actionStatusLine(statusKey, alert.fromEmail), keyboard: undoKeyboard() };
+    return { ok: true, toast: action === 'archive' ? '📥 Archived' : '🔕 Archived and muted', status: actionStatusLine(statusKey, alert.fromEmail), keyboard: undoKeyboard() };
   }
 
   if (action === 'undo') {
@@ -132,7 +154,7 @@ function performAction_(tgMessageId, action, instruction, cfg) {
     if (alert.done === 'notImportant' && alert.fromEmail) setLearnedRules_(removeLearnedRule(getLearnedRules_(), alert.fromEmail));
     markAlertDone_(tgMessageId, null);
     logRow('undo');
-    return { ok: true, toast: 'Undone', status: actionStatusLine('undo'), keyboard: alertKeyboard() };
+    return { ok: true, toast: '↩️ Back in your inbox', status: actionStatusLine('undo'), keyboard: alertKeyboard() };
   }
 
   if (action === 'draft') {
@@ -146,16 +168,18 @@ function performAction_(tgMessageId, action, instruction, cfg) {
     const sender = parseSender(message.getFrom());
     const r = draftWithAi_({
       fromName: sender.name, fromEmail: sender.email, subject: message.getSubject(),
-      body: message.getPlainBody(), instruction: instruction, ownerName: cfg.ownerName,
+      body: message.getPlainBody(), ownerName: ownerName_(cfg),
+      today: todayText_(), timeZone: Session.getScriptTimeZone(),
+      availability: calendarAvailability_(cfg), workHours: cfg.workHours, workDays: cfg.workDays,
     }, cfg);
-    if (!r.ok) return { ok: false, toast: 'Could not draft a reply (' + r.error + '). Nothing was saved.' };
+    if (!r.ok) return { ok: false, toast: 'Could not draft a reply (' + r.error + '). Nothing was saved. Tap Draft reply to try again.' };
     const linksRemoved = r.value.includes('[link removed]');
     botSaveDraft_(message, r.value);
-    logRow('draft saved' + (instruction ? ' (instruction: ' + instruction.slice(0, 100) + ')' : ''));
+    logRow('draft saved');
     return {
       ok: true, toast: 'Draft saved', status: actionStatusLine('draft'), keyboard: alertKeyboard(),
-      followUp: '📝 Draft saved in Gmail → Drafts. It is NOT sent; open it, edit, and send it yourself.' +
-        (linksRemoved ? '\n(Links/addresses the AI wrote were removed. Add any you want yourself.)' : '') +
+      followUp: '📝 Draft saved in Gmail → Drafts. It is NOT sent: open it, edit if needed, and send it yourself.' +
+        (linksRemoved ? '\n(Links the AI wrote were removed. Add any you want yourself.)' : '') +
         '\n\n' + defang(clip(r.value, 1500)),
     };
   }

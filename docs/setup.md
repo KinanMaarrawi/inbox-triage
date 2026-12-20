@@ -59,7 +59,10 @@ In the editor: **⚙️ Project Settings → Script Properties → Add script pr
 | `TELEGRAM_CHAT_ID` | from `printChatId` | **required** |
 | `DRY_RUN` | `true` to start | set by `install()` |
 | `GEMINI_MODEL` | e.g. `gemini-3.5-flash-lite` | set by `install()` |
-| `OWNER_NAME` | your first name, used to sign drafts | optional |
+| `OWNER_NAME` | your name for signing drafts; by default it's taken from your sent mail | optional |
+| `DRAFT_USE_CALENDAR` | `true` (default) / `false`: let drafts check your free/busy times | optional |
+| `WORK_HOURS` | default `09:00-18:00`: when drafts may propose meetings | optional |
+| `WORK_DAYS` | default `Mon-Fri`, e.g. `Sun-Thu` | optional |
 | `DIGEST_HOUR` | 0–23, default `8` | optional |
 | `AI_DAILY_CAP` | max Gemini requests per day, default `200` | optional |
 | `MAX_THREADS_PER_RUN` | default `20` | optional |
@@ -92,7 +95,8 @@ Then run **`testGemini`**. It classifies a fake promo email that contains a prom
 
 **Buttons (these act for real even in dry-run):**
 - [ ] Tap **Archive** on the test alert: within a minute the email leaves your inbox. Tap **Undo**: it's back.
-- [ ] Reply to the alert with *"draft a reply saying Tuesday works"*: a preview arrives, and **Gmail → Drafts** has it. Check it is **not** in Sent.
+- [ ] Tap **Draft reply**: you see "Writing a reply…", then a preview, and **Gmail → Drafts** has it, signed with your name. Check it is **not** in Sent.
+- [ ] Run `printAvailability` in the editor: it lists exactly the busy times drafts can see (times only, no titles).
 - [ ] From a different Telegram account, send your bot `/status`. It should not answer.
 
 **Each day of the dry run:** skim the log sheet's *Bucket* and *Why* columns. Senders that show up often belong in `src/rules.local.js`.

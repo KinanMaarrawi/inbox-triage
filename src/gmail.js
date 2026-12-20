@@ -87,6 +87,33 @@ function botSaveDraft_(message, text) {
   return message.createDraftReply(text);
 }
 
+/**
+ * Your display name for signing drafts: OWNER_NAME if set, otherwise the name
+ * on your most recent sent email (cached in OWNER_NAME_AUTO).
+ */
+function ownerName_(cfg) {
+  if (cfg.ownerName) return cfg.ownerName;
+  const p = props_();
+  const cached = p.getProperty('OWNER_NAME_AUTO');
+  if (cached !== null) return cached;
+  let name = '';
+  try {
+    const me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+    const threads = GmailApp.search('in:sent', 0, 5);
+    for (const t of threads) {
+      const mine = t.getMessages().map((m) => parseSender(m.getFrom())).filter((s) => s.email === me && s.name !== s.email);
+      if (mine.length) {
+        name = mine[mine.length - 1].name;
+        break;
+      }
+    }
+  } catch (e) {
+    console.warn('Could not detect your name: ' + e);
+  }
+  p.setProperty('OWNER_NAME_AUTO', name);
+  return name;
+}
+
 /** Short summary for the digest: [{ from, subject }]. */
 function summarizeThreads_(threads) {
   return threads.map((t) => {

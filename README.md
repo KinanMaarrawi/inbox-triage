@@ -125,10 +125,10 @@ Then, in the Apps Script editor:
 |---|---|
 | 📥 **Archive** | Marks read, removes To Reply, archives. You get an ↩️ **Undo** button. |
 | 🔕 **Not important** | Archives, and that (verified) sender is filed quietly from then on. Undo reverses both. |
-| ✍️ **Draft reply** | Gemini writes a reply and saves it in **Gmail → Drafts**, with a preview in Telegram. Never sent. |
-| Reply to an alert: *"archive it"*, *"not important"*, *"undo"* | Same as the buttons. |
-| Reply to an alert: *"draft a reply saying Tuesday 3pm works"* | A draft that follows your instruction. |
-| `/status` · `/digest` · `/help` | Health check · today's digest now · help |
+| ✍️ **Draft reply** | Gemini writes a reply that knows your name and checks your calendar's free/busy times, then saves it in **Gmail → Drafts** with a preview in Telegram. Progress shows live. Never sent. |
+| 📊 Status · 📬 Digest · ❓ Help (menu under the chat) | Health check · what's waiting now · help |
+
+The bot is buttons-only: typed text never triggers an action. After your first tap it keeps listening for 45 seconds, so follow-up taps respond almost instantly.
 
 Plus a morning digest of what's waiting in To Reply and any new job-application updates.
 

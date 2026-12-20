@@ -190,6 +190,8 @@ function install() {
   const digestHour = Math.min(23, Math.max(0, parseInt(p.getProperty('DIGEST_HOUR'), 10) || 8));
   ScriptApp.newTrigger('dailyDigest').timeBased().atHour(digestHour).everyDays(1).inTimezone(Session.getScriptTimeZone()).create();
   ScriptApp.newTrigger('pollTelegram').timeBased().everyMinutes(getConfig_().pollMinutes).create();
+  tgCall_('setMyCommands', { commands: botCommands() }, getConfig_()); // the bot's "Menu" button
+  sendTelegram_('✅ inbox-triage is running. Use the buttons under alerts, and the menu below.', getConfig_(), menuKeyboard());
 
   console.log('Log sheet: ' + logSheet_().getParent().getUrl());
   const cfg = getConfig_();

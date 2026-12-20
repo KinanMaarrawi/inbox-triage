@@ -12,6 +12,9 @@
  *   OWNER_NAME           optional, your first name for signing drafts
  *   TELEGRAM_POLL_MINUTES optional, 1 (default) / 5 / 10: how often button taps are picked up
  *   DIGEST_HOUR          optional, 0-23 (default 8), in the time zone set in appsscript.json
+ *   DRAFT_USE_CALENDAR   optional, "true" (default) / "false": let drafts check your free/busy times
+ *   WORK_HOURS           optional, default "09:00-18:00": when drafts may propose meetings
+ *   WORK_DAYS            optional, default "Mon-Fri" (e.g. "Sun-Thu")
  * Written by the script:
  *   INSTALL_EPOCH, LOG_SHEET_ID, LEARNED_RULES, seen:*, fail:*, aiCount:*, aiPausedUntil,
  *   tg:* (alert message → email), tgOffset, lastRun
@@ -33,6 +36,9 @@ function getConfig_() {
     maxThreads: parseInt(p.MAX_THREADS_PER_RUN, 10) || 20,
     installEpoch: parseInt(p.INSTALL_EPOCH, 10) || 0,
     ownerName: (p.OWNER_NAME || '').trim(),
+    draftUseCalendar: parseBool(p.DRAFT_USE_CALENDAR, true),
+    workHours: (p.WORK_HOURS || '09:00-18:00').trim(),
+    workDays: (p.WORK_DAYS || 'Mon-Fri').trim(),
     pollMinutes: [1, 5, 10].indexOf(parseInt(p.TELEGRAM_POLL_MINUTES, 10)) >= 0 ? parseInt(p.TELEGRAM_POLL_MINUTES, 10) : 1,
   };
 }

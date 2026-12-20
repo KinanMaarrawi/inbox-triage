@@ -76,9 +76,26 @@ test('Telegram: fixed list of API methods, nothing that touches other chats', ()
   const m = /TELEGRAM_METHODS_ = \[([^\]]*)\]/.exec(t);
   assert.ok(m);
   assert.deepEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')).sort(),
-    ['answerCallbackQuery', 'editMessageText', 'getMe', 'getUpdates', 'getWebhookInfo', 'sendMessage']);
+    ['answerCallbackQuery', 'editMessageText', 'getMe', 'getUpdates', 'getWebhookInfo', 'sendMessage', 'setMyCommands']);
   assert.match(t, /chat_id: c\.telegramChatId/);
   assert.ok(!/chat_id:\s*(?!c\.telegramChatId)[a-z]/i.test(t.replace(/chat_id: c\.telegramChatId/g, '')), 'messages only go to your chat');
+});
+
+test('calendar is read-only and only busy times leave it', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(SRC, 'appsscript.json'), 'utf8'));
+  const cal = manifest.oauthScopes.filter((x) => /calendar/.test(x));
+  assert.deepEqual(cal, ['https://www.googleapis.com/auth/calendar.readonly']);
+  const all = Object.values(sources).join('\n');
+  assert.ok(!/\.(createEvent|createAllDayEvent|createEventSeries|createEventFromDescription|deleteEvent|setTitle|setTime|addGuest|removeGuest|setMyStatus)\(/.test(all), 'no calendar writes');
+  const c = sources['calendar.js'];
+  assert.ok(!/getTitle|getDescription|getGuestList|getLocation/.test(c), 'event titles/guests/descriptions never read');
+});
+
+test('typed text never triggers an email action (buttons only)', () => {
+  const b = sources['bot.js'];
+  const handleMessage = b.slice(b.indexOf('function handleMessage_'), b.indexOf('function performAction_'));
+  assert.ok(handleMessage.length > 0);
+  assert.ok(!/performAction_/.test(handleMessage), 'messages can only run status/digest/help');
 });
 
 test('bot only obeys your private chat', () => {
