@@ -1,0 +1,14 @@
+{
+  "name": "inbox-triage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal Gmail triage agent on Google Apps Script: rules first, Gemini for unknown senders, Telegram alerts.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "push": "clasp push"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

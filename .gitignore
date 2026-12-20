@@ -1,0 +1,27 @@
+# clasp: holds your script ID and (sometimes) project settings. Use .clasp.json.example.
+.clasp.json
+.clasprc.json
+creds.json
+client_secret*.json
+
+# Secrets never live in the repo. They go in Apps Script → Project Settings → Script Properties.
+.env
+.env.*
+*.key
+*secret*
+!.gitignore
+
+# Personal sender rules and their tests (pushed to Apps Script, never to GitHub)
+src/rules.local.js
+test/rules.local.test.js
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
